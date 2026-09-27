@@ -1,0 +1,140 @@
+"""Data models and type definitions for the Trust Engine.
+
+This module defines enumerations, dataclasses, and scoring structures used
+throughout the trust signal auditing pipeline. All models adhere to PEP 8.
+"""
+
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Dict, List, Optional
+
+
+class TrustCategory(str, Enum):
+    """Categories classifying trust and credibility vectors on websites."""
+
+    IDENTITY = "Identity & Legitimacy"
+    LEGAL = "Legal & Compliance"
+    SECURITY = "Security & Technical"
+    SOCIAL_PROOF = "Verifiable Social Proof"
+    COMMERCIAL = "Commercial Transparency"
+    SUPPORT = "Support & Contactability"
+    SEMANTIC = "Machine & Structured Data"
+
+
+class FindingType(str, Enum):
+    """Type of finding identified during audit."""
+
+    STRENGTH = "Verified Signal"
+    OPPORTUNITY = "Missing Signal"
+    DEFICIT = "Trust Deficit"
+    ANTI_PATTERN = "Deceptive Dark Pattern"
+
+
+class FindingSeverity(str, Enum):
+    """Impact severity of a trust finding on brand credibility."""
+
+    CRITICAL = "Critical"
+    HIGH = "High"
+    MEDIUM = "Medium"
+    LOW = "Low"
+    INFO = "Informational"
+
+
+@dataclass
+class TrustFinding:
+    """Represents a specific observation or finding during the trust audit.
+
+    Attributes:
+        rule_id: Unique identifier for the evaluated heuristic rule.
+        title: Human-readable summary of the finding.
+        category: The trust category this finding belongs to.
+        finding_type: The nature of the finding (signal, missing, anti-pattern).
+        severity: Credibility impact level.
+        description: In-depth explanation of why this matters for user trust.
+        recommendation: Concrete, white-hat remediation guidance.
+        impact_points: Score adjustment (positive for strengths, negative for deficits).
+        file_path: Relative or absolute path to the file (for static code scans).
+        line_number: Source code line number where the finding occurred.
+        snippet: Relevant code snippet or URL evidence.
+    """
+
+    rule_id: str
+    title: str
+    category: TrustCategory
+    finding_type: FindingType
+    severity: FindingSeverity
+    description: str
+    recommendation: str
+    impact_points: float = 0.0
+    file_path: Optional[str] = None
+    line_number: Optional[int] = None
+    snippet: Optional[str] = None
+
+
+@dataclass
+class TrustScore:
+    """Calculated overall and category-specific trust credibility scores.
+
+    Attributes:
+        total_score: Aggregated score between 0.0 and 100.0.
+        category_scores: Mapping of category names to percentage scores (0-100).
+        total_signals_found: Count of positive trust signals present.
+        total_opportunities: Count of recommended trust signals missing.
+        total_anti_patterns: Count of deceptive or dark patterns detected.
+        grade: Letter grade representation ('A+', 'A', 'B', 'C', 'D', 'F').
+        covenant_status: Summary verification of 100% white-hat status.
+    """
+
+    total_score: float = 0.0
+    category_scores: Dict[str, float] = field(default_factory=dict)
+    total_signals_found: int = 0
+    total_opportunities: int = 0
+    total_anti_patterns: int = 0
+    grade: str = "F"
+    covenant_status: str = "Compliant"
+
+    @classmethod
+    def calculate_grade(cls, score: float, anti_patterns: int) -> str:
+        """Determines the letter grade based on score and anti-pattern presence.
+
+        Args:
+            score: The raw score from 0.0 to 100.0.
+            anti_patterns: The count of detected deceptive dark patterns.
+
+        Returns:
+            Letter grade string ('A+', 'A', 'B', 'C', 'D', or 'F').
+        """
+        # If any deceptive dark patterns exist, maximum possible grade is C
+        if anti_patterns > 0 and score >= 75.0:
+            return "C (Penalized for Deceptive Patterns)"
+
+        if score >= 95.0:
+            return "A+"
+        if score >= 88.0:
+            return "A"
+        if score >= 80.0:
+            return "B"
+        if score >= 68.0:
+            return "C"
+        if score >= 50.0:
+            return "D"
+        return "F"
+
+
+@dataclass
+class TrustReportData:
+    """Container holding full audit metadata, scoring, and collection of findings.
+
+    Attributes:
+        target_name: Identifier of the audited codebase path or live URL.
+        target_type: Classification string ('codebase' or 'url').
+        timestamp: ISO format string indicating when the audit was conducted.
+        score: Computed TrustScore object.
+        findings: Ordered list of TrustFinding objects.
+    """
+
+    target_name: str
+    target_type: str
+    timestamp: str
+    score: TrustScore
+    findings: List[TrustFinding] = field(default_factory=list)

@@ -1,0 +1,569 @@
+"""Heuristic definitions, rule scoring matrices, and trust benchmarks.
+
+This module houses the master catalogue of white-hat trust rules and deceptive
+anti-patterns evaluated during website and codebase audits. All code strictly
+follows PEP 8 guidelines.
+"""
+
+from typing import Any, Dict
+from trust_engine.models import (
+    FindingSeverity,
+    FindingType,
+    TrustCategory,
+)
+
+# Weights assigned to each category when calculating the total composite score
+CATEGORY_WEIGHTS: Dict[TrustCategory, float] = {
+    TrustCategory.IDENTITY: 0.18,
+    TrustCategory.LEGAL: 0.18,
+    TrustCategory.SECURITY: 0.18,
+    TrustCategory.SOCIAL_PROOF: 0.16,
+    TrustCategory.COMMERCIAL: 0.12,
+    TrustCategory.SUPPORT: 0.10,
+    TrustCategory.SEMANTIC: 0.08,
+}
+
+# Master catalogue of white-hat trust rules
+TRUST_RULES: Dict[str, Dict[str, Any]] = {
+    # -------------------------------------------------------------------------
+    # 1. Identity & Legitimacy
+    # -------------------------------------------------------------------------
+    "TR-ID-01": {
+        "title": "Physical Business Address Present",
+        "category": TrustCategory.IDENTITY,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.HIGH,
+        "points": 25.0,
+        "description": (
+            "Clear physical street address displayed in the footer or contact "
+            "page confirms the enterprise exists as a verifiable entity in the "
+            "physical world."
+        ),
+        "recommendation": (
+            "Display your registered legal entity street address in the site "
+            "footer and Contact page. If a remote organization, disclose the "
+            "registered headquarters or registered agent jurisdiction."
+        ),
+    },
+    "TR-ID-02": {
+        "title": "Legal Entity Registration & Tax Identification",
+        "category": TrustCategory.IDENTITY,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.MEDIUM,
+        "points": 20.0,
+        "description": (
+            "Displaying an official company registration number, VAT ID, or "
+            "EIN anchors brand legitimacy and builds commercial credibility."
+        ),
+        "recommendation": (
+            "Add registered corporate details (e.g., 'Company No. XXXXXXXX' or "
+            "'EIN / VAT ID') to the footer or Legal notice page."
+        ),
+    },
+    "TR-ID-03": {
+        "title": "Domain-Matched Official Email Address",
+        "category": TrustCategory.IDENTITY,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.MEDIUM,
+        "points": 20.0,
+        "description": (
+            "Using a domain-matched corporate email (e.g. contact@yourdomain.com) "
+            "rather than free consumer webmail (e.g. gmail.com) confirms "
+            "domain control and professional operation."
+        ),
+        "recommendation": (
+            "Replace generic free email addresses on public contact links with "
+            "authenticated custom domain mailboxes."
+        ),
+    },
+    "TR-ID-04": {
+        "title": "Verifiable Team & Leadership Profiles",
+        "category": TrustCategory.IDENTITY,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.HIGH,
+        "points": 20.0,
+        "description": (
+            "An About page showcasing real executives and team members with "
+            "authentic bios and LinkedIn profiles eliminates faceless anonymity."
+        ),
+        "recommendation": (
+            "Include an 'About Us' or 'Leadership' section with real team "
+            "photographs, bios, and links to professional profiles (e.g., LinkedIn)."
+        ),
+    },
+    "TR-ID-05": {
+        "title": "Content Authorship & E-E-A-T Disclosures",
+        "category": TrustCategory.IDENTITY,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.LOW,
+        "points": 15.0,
+        "description": (
+            "Clear author bylines, expert credentials, publication dates, and "
+            "editorial review notices signal trustworthiness for informational content."
+        ),
+        "recommendation": (
+            "Add author bylines, credentials, and last-updated timestamps to "
+            "articles, guides, and documentation."
+        ),
+    },
+
+    # -------------------------------------------------------------------------
+    # 2. Legal & Compliance
+    # -------------------------------------------------------------------------
+    "TR-LEG-01": {
+        "title": "Dedicated Privacy Policy Available",
+        "category": TrustCategory.LEGAL,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.CRITICAL,
+        "points": 25.0,
+        "description": (
+            "A comprehensive privacy policy disclosing data collection, cookie "
+            "usage, third-party processors, and GDPR/CCPA rights is mandatory "
+            "for consumer trust and legal compliance."
+        ),
+        "recommendation": (
+            "Link a dedicated, clear, and up-to-date Privacy Policy page in "
+            "the primary navigation footer."
+        ),
+    },
+    "TR-LEG-02": {
+        "title": "Terms of Service / Terms of Use Available",
+        "category": TrustCategory.LEGAL,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.HIGH,
+        "points": 25.0,
+        "description": (
+            "Clear Terms of Service establish mutual contractual expectations, "
+            "liability limits, and governing jurisdiction."
+        ),
+        "recommendation": (
+            "Provide an easily accessible Terms of Service link in the footer "
+            "and during customer sign-up / purchase checkout."
+        ),
+    },
+    "TR-LEG-03": {
+        "title": "Transparent Refund & Cancellation Policy",
+        "category": TrustCategory.LEGAL,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.HIGH,
+        "points": 25.0,
+        "description": (
+            "Disclosing refund terms, cancellation steps, and timelines in plain "
+            "language directly dissolves buyer skepticism before purchase."
+        ),
+        "recommendation": (
+            "Publish a dedicated Refund and Cancellation Policy stating exact "
+            "eligibility windows, return procedures, and turnaround times."
+        ),
+    },
+    "TR-LEG-04": {
+        "title": "Cookie Consent & Tracking Transparency",
+        "category": TrustCategory.LEGAL,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.MEDIUM,
+        "points": 15.0,
+        "description": (
+            "Informing users about tracking cookies with an honest consent "
+            "banner respecting user choice satisfies ePrivacy and builds trust."
+        ),
+        "recommendation": (
+            "Deploy a cookie consent mechanism that allows granular opt-in "
+            "before firing non-essential analytics or advertising pixels."
+        ),
+    },
+    "TR-LEG-05": {
+        "title": "Security Vulnerability Disclosure (security.txt)",
+        "category": TrustCategory.LEGAL,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.LOW,
+        "points": 10.0,
+        "description": (
+            "Hosting a RFC 9116 compliant security.txt file signals that the "
+            "organization welcomes responsible vulnerability reports."
+        ),
+        "recommendation": (
+            "Publish a /.well-known/security.txt file declaring contact info, "
+            "PGP keys, and your vulnerability disclosure policy."
+        ),
+    },
+
+    # -------------------------------------------------------------------------
+    # 3. Security & Technical Integrity
+    # -------------------------------------------------------------------------
+    "TR-SEC-01": {
+        "title": "HTTPS & Transport Encryption Enforcement",
+        "category": TrustCategory.SECURITY,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.CRITICAL,
+        "points": 30.0,
+        "description": (
+            "Ensuring all connections and sub-resources use TLS encryption "
+            "protects user data integrity and displays the browser security badge."
+        ),
+        "recommendation": (
+            "Enforce HTTPS across all pages and redirect all HTTP traffic. "
+            "Eliminate any mixed-content resources."
+        ),
+    },
+    "TR-SEC-02": {
+        "title": "Modern HTTP Security Headers",
+        "category": TrustCategory.SECURITY,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.HIGH,
+        "points": 25.0,
+        "description": (
+            "Headers such as HSTS, Content-Security-Policy, X-Frame-Options, "
+            "and Referrer-Policy demonstrate rigorous technical engineering."
+        ),
+        "recommendation": (
+            "Configure Strict-Transport-Security, Content-Security-Policy, "
+            "X-Content-Type-Options: nosniff, and X-Frame-Options: DENY or "
+            "SAMEORIGIN on web server responses."
+        ),
+    },
+    "TR-SEC-03": {
+        "title": "Secure Payment Gateway Trust Badges",
+        "category": TrustCategory.SECURITY,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.HIGH,
+        "points": 25.0,
+        "description": (
+            "Displaying recognizable, authentic payment provider badges (Stripe, "
+            "PayPal, Apple Pay) reassures customers during financial checkout."
+        ),
+        "recommendation": (
+            "Show legitimate payment provider logos and state PCI-DSS compliant "
+            "checkout processing clearly near payment action buttons."
+        ),
+    },
+    "TR-SEC-04": {
+        "title": "Form Abuse & Bot Protection (Honeypots / Turnstile)",
+        "category": TrustCategory.SECURITY,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.MEDIUM,
+        "points": 20.0,
+        "description": (
+            "Protecting public forms with honeypots or privacy-preserving "
+            "Cloudflare Turnstile prevents abuse without degrading user experience."
+        ),
+        "recommendation": (
+            "Implement accessible hidden honeypots or privacy-first CAPTCHA "
+            "alternatives (like Cloudflare Turnstile) on contact and sign-up forms."
+        ),
+    },
+
+    # -------------------------------------------------------------------------
+    # 4. Verifiable Social Proof
+    # -------------------------------------------------------------------------
+    "TR-SOC-01": {
+        "title": "Verifiable Third-Party Review Embeds",
+        "category": TrustCategory.SOCIAL_PROOF,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.HIGH,
+        "points": 35.0,
+        "description": (
+            "Third-party reviews from verified platforms (Google Reviews, "
+            "Trustpilot, G2, Capterra, BBB) with links to live profiles prove "
+            "genuine reputation rather than self-made claims."
+        ),
+        "recommendation": (
+            "Integrate official widgets or links pointing directly to your "
+            "public profile on reputable third-party review platforms."
+        ),
+    },
+    "TR-SOC-02": {
+        "title": "Attributed Case Studies & Authentic Client Testimonials",
+        "category": TrustCategory.SOCIAL_PROOF,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.HIGH,
+        "points": 35.0,
+        "description": (
+            "Case studies detailing real customer results, complete with full "
+            "names, job titles, company names, and project metrics."
+        ),
+        "recommendation": (
+            "Ensure every featured quote includes the person's real name, "
+            "position, organization, and where possible, a link to the case study."
+        ),
+    },
+    "TR-SOC-03": {
+        "title": "Accredited Certifications & Industry Seals",
+        "category": TrustCategory.SOCIAL_PROOF,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.MEDIUM,
+        "points": 30.0,
+        "description": (
+            "Recognized industry compliance seals (SOC 2, ISO 27001, HIPAA, "
+            "BBB Accredited) with verification links anchor enterprise credibility."
+        ),
+        "recommendation": (
+            "Showcase earned certifications with direct links to certificate "
+            "verifiers or verification landing pages."
+        ),
+    },
+
+    # -------------------------------------------------------------------------
+    # 5. Commercial Transparency
+    # -------------------------------------------------------------------------
+    "TR-COM-01": {
+        "title": "Explicit & Transparent Pricing Details",
+        "category": TrustCategory.COMMERCIAL,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.HIGH,
+        "points": 40.0,
+        "description": (
+            "Clear pricing structures stating currency, billing cycles "
+            "(monthly vs annual), and what is included prevents purchase friction."
+        ),
+        "recommendation": (
+            "Display an unambiguous pricing table with clear feature tiers, "
+            "renewal terms, and tax inclusion/exclusion notices."
+        ),
+    },
+    "TR-COM-02": {
+        "title": "Money-Back Guarantee Terms Stated in Plain English",
+        "category": TrustCategory.COMMERCIAL,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.HIGH,
+        "points": 35.0,
+        "description": (
+            "Prominently stating the satisfaction guarantee terms with zero "
+            "hidden escape clauses builds high consumer confidence."
+        ),
+        "recommendation": (
+            "Accompany guarantee badges with plain English summary terms "
+            "(e.g., '100% refund within 30 days, no questions asked')."
+        ),
+    },
+    "TR-COM-03": {
+        "title": "No Pre-Selected Checkboxes or Hidden Fees",
+        "category": TrustCategory.COMMERCIAL,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.MEDIUM,
+        "points": 25.0,
+        "description": (
+            "Never sneak optional fees, warranties, or newsletters into orders "
+            "via pre-checked form inputs."
+        ),
+        "recommendation": (
+            "Ensure all transactional opt-ins and add-ons default to unchecked "
+            "and require explicit affirmative user action."
+        ),
+    },
+
+    # -------------------------------------------------------------------------
+    # 6. Support & Contactability
+    # -------------------------------------------------------------------------
+    "TR-SUP-01": {
+        "title": "Multi-Channel Direct Contact Availability",
+        "category": TrustCategory.SUPPORT,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.HIGH,
+        "points": 40.0,
+        "description": (
+            "Offering multiple reliable avenues (direct phone, email, support "
+            "tickets, live chat) demonstrates accessible customer care."
+        ),
+        "recommendation": (
+            "Provide at least two direct contact methods (such as direct email "
+            "and telephone or live chat) on your Contact page."
+        ),
+    },
+    "TR-SUP-02": {
+        "title": "Stated Customer Support Response Times",
+        "category": TrustCategory.SUPPORT,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.MEDIUM,
+        "points": 30.0,
+        "description": (
+            "Setting transparent expectations on turnaround time (e.g., 'Our "
+            "support team responds within 2 business hours') reduces uncertainty."
+        ),
+        "recommendation": (
+            "Explicitly display expected response times on contact forms "
+            "and help centers."
+        ),
+    },
+    "TR-SUP-03": {
+        "title": "Comprehensive FAQ / Self-Service Knowledge Base",
+        "category": TrustCategory.SUPPORT,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.MEDIUM,
+        "points": 30.0,
+        "description": (
+            "Addressing common objections, shipping details, and usage "
+            "questions proactively signals customer-first operations."
+        ),
+        "recommendation": (
+            "Provide a searchable Help Center or dedicated FAQ section addressing "
+            "common pre-sale and post-sale concerns."
+        ),
+    },
+
+    # -------------------------------------------------------------------------
+    # 7. Machine & Structured Data
+    # -------------------------------------------------------------------------
+    "TR-SEM-01": {
+        "title": "Schema.org Organization / LocalBusiness Structured Data",
+        "category": TrustCategory.SEMANTIC,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.HIGH,
+        "points": 40.0,
+        "description": (
+            "Embedding JSON-LD structured data for Organization or LocalBusiness "
+            "enables search engines and AI assistants to verify company identity."
+        ),
+        "recommendation": (
+            "Inject Schema.org JSON-LD declaring official name, legalName, "
+            "url, logo, and contactPoint in the root HTML template."
+        ),
+    },
+    "TR-SEM-02": {
+        "title": "Schema.org PostalAddress & ContactPoint Markup",
+        "category": TrustCategory.SEMANTIC,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.MEDIUM,
+        "points": 30.0,
+        "description": (
+            "Structured address and contact details provide unambiguous "
+            "machine-verifiable grounding."
+        ),
+        "recommendation": (
+            "Add 'address' and 'contactPoint' properties inside your "
+            "Organization JSON-LD schema."
+        ),
+    },
+    "TR-SEM-03": {
+        "title": "Schema.org sameAs Social Entity Grounding",
+        "category": TrustCategory.SEMANTIC,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.LOW,
+        "points": 15.0,
+        "description": (
+            "Linking authoritative social profiles via 'sameAs' in JSON-LD "
+            "grounds organizational knowledge graph connections."
+        ),
+        "recommendation": (
+            "Include your official verified profiles (LinkedIn, X, GitHub, "
+            "YouTube) inside the 'sameAs' array in your schema."
+        ),
+    },
+    "TR-SEM-04": {
+        "title": "Transparent Crawler Directives (robots.txt & llms.txt)",
+        "category": TrustCategory.SEMANTIC,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.LOW,
+        "points": 15.0,
+        "description": (
+            "Hosting a clean robots.txt and modern llms.txt provides transparent "
+            "navigation instructions for web crawlers and AI search engines."
+        ),
+        "recommendation": (
+            "Deploy a valid robots.txt and an informative llms.txt summarizing "
+            "your site's mission and trusted knowledge boundaries."
+        ),
+    },
+}
+
+# -----------------------------------------------------------------------------
+# Anti-Pattern & Dark Pattern Catalogue (Deceptive Practices to Penalize)
+# -----------------------------------------------------------------------------
+ANTI_PATTERNS: Dict[str, Dict[str, Any]] = {
+    "AP-URG-01": {
+        "title": "Deceptive Countdown Timer / False Urgency",
+        "category": TrustCategory.COMMERCIAL,
+        "type": FindingType.ANTI_PATTERN,
+        "severity": FindingSeverity.CRITICAL,
+        "penalty_points": 20.0,
+        "description": (
+            "Countdown timers that reset automatically on page reload or "
+            "manipulate localStorage to simulate artificial urgency. These "
+            "erode user trust once discovered."
+        ),
+        "recommendation": (
+            "Remove fake countdown scripts immediately. If running a genuine "
+            "promotional deadline, tie it to a real server-side timestamp "
+            "with a static stated end date (e.g., 'Offer ends Oct 31, 11:59 PM EST')."
+        ),
+    },
+    "AP-REV-01": {
+        "title": "Fabricated Testimonials / Unverified Star Ratings",
+        "category": TrustCategory.SOCIAL_PROOF,
+        "type": FindingType.ANTI_PATTERN,
+        "severity": FindingSeverity.CRITICAL,
+        "penalty_points": 25.0,
+        "description": (
+            "Hardcoded 5-star quotes using stock photo avatars, single-name "
+            "initials (e.g. 'John D.'), or Schema.org AggregateRating claiming "
+            "thousands of reviews without any verifiable 3rd-party source."
+        ),
+        "recommendation": (
+            "Eliminate unverified testimonials. Replace with embedded 3rd-party "
+            "widgets (Trustpilot, Google Reviews, G2) linking to actual "
+            "customer review profiles."
+        ),
+    },
+    "AP-POP-01": {
+        "title": "Deceptive Social Proof / Fake Purchase Notification Toasts",
+        "category": TrustCategory.SOCIAL_PROOF,
+        "type": FindingType.ANTI_PATTERN,
+        "severity": FindingSeverity.CRITICAL,
+        "penalty_points": 20.0,
+        "description": (
+            "JavaScript widgets cycling randomized fake purchase toasts "
+            "(e.g., 'Sarah from Austin just purchased Widget X 3 minutes ago!') "
+            "from a client-side array."
+        ),
+        "recommendation": (
+            "Remove fabricated purchase notification scripts entirely. Real "
+            "buyers quickly identify randomized toasts, causing immediate bounce."
+        ),
+    },
+    "AP-SUB-01": {
+        "title": "Pre-Checked Checkboxes / Negative Option Billing",
+        "category": TrustCategory.COMMERCIAL,
+        "type": FindingType.ANTI_PATTERN,
+        "severity": FindingSeverity.HIGH,
+        "penalty_points": 15.0,
+        "description": (
+            "Pre-checking recurring subscriptions, paid warranties, or "
+            "promotional emails without explicit user opt-in violates FTC "
+            "and EU consumer protection standards."
+        ),
+        "recommendation": (
+            "All optional checkout selections and subscription agreements must "
+            "default to unchecked, requiring positive affirmative user action."
+        ),
+    },
+    "AP-GHO-01": {
+        "title": "Ghost Identity / Anonymous Commercial Entity",
+        "category": TrustCategory.IDENTITY,
+        "type": FindingType.ANTI_PATTERN,
+        "severity": FindingSeverity.HIGH,
+        "penalty_points": 15.0,
+        "description": (
+            "A transactional or commercial site completely lacking any "
+            "physical address, legal registration number, or real direct "
+            "contact information."
+        ),
+        "recommendation": (
+            "Add verifiable physical address and corporate registry information "
+            "to establish basic legal accountability."
+        ),
+    },
+    "AP-FOR-01": {
+        "title": "Roach Motel / Obstructed Cancellation Flows",
+        "category": TrustCategory.COMMERCIAL,
+        "type": FindingType.ANTI_PATTERN,
+        "severity": FindingSeverity.HIGH,
+        "penalty_points": 15.0,
+        "description": (
+            "Making purchase instantaneous online while requiring customers "
+            "to call during limited phone hours or submit complex forms to cancel."
+        ),
+        "recommendation": (
+            "Follow the FTC 'Click-to-Cancel' standard: cancelling a service "
+            "must be as simple and frictionless as signing up."
+        ),
+    },
+}

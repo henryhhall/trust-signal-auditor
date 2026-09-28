@@ -162,37 +162,45 @@ When running inside Antigravity, the skill activates automatically when you ask 
 
 ## 🔍 CLI Scanner (`scripts/scan_trust.py`)
 
-The scanner supports both local codebases and remote live URLs.
+The scanner supports both local codebases and remote live URLs. It is 100% self-contained within this repository.
+
+> **Path Note**: The examples below assume you are running from within the `trust-signal-auditor` directory (`python scripts/scan_trust.py`). If installed as an Antigravity skill:
+> - **Global install**: `python "$HOME/.gemini/config/skills/trust-signal-auditor/scripts/scan_trust.py" ...`
+> - **Workspace install**: `python .agents/skills/trust-signal-auditor/scripts/scan_trust.py ...`
 
 ### 1. Local Codebase Scan
 
 Scans template files (`.html`, `.jsx`, `.tsx`, `.astro`, `.vue`, `.svelte`, `.php`), markdown files, and configurations while automatically skipping build directories (`node_modules`, `.git`, `dist`, `.next`, etc.):
 
-```powershell
-python scripts\scan_trust.py --path C:\path\to\your\project
+```bash
+# Scan a specific directory
+python scripts/scan_trust.py --path /path/to/your/project
+
+# Scan the current working directory
+python scripts/scan_trust.py --path .
 ```
 
 ### 2. Live URL Scan
 
 Fetches the target URL, tests TLS encryption, inspects response headers (`HSTS`, `CSP`, `X-Frame-Options`, `X-Content-Type-Options`), verifies `/.well-known/security.txt`, checks `robots.txt` and `llms.txt`, and parses DOM elements:
 
-```powershell
-python scripts\scan_trust.py --url https://example.com
+```bash
+python scripts/scan_trust.py --url https://example.com
 ```
 
 ### 3. Exporting Reports (Markdown & JSON)
 
 Generate reports for client deliverables, PR reviews, or CI/CD pipelines:
 
-```powershell
+```bash
 # Export GitHub-Flavored Markdown report
-python scripts\scan_trust.py --path . --output trust_audit_report.md
+python scripts/scan_trust.py --path . --output trust_audit_report.md
 
 # Export machine-readable JSON data
-python scripts\scan_trust.py --path . --json trust_audit_report.json
+python scripts/scan_trust.py --path . --json trust_audit_report.json
 
 # Audit a live URL and export both formats
-python scripts\scan_trust.py --url https://example.com -o report.md --json report.json
+python scripts/scan_trust.py --url https://example.com -o report.md --json report.json
 ```
 
 ### Sample Terminal Output

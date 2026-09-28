@@ -78,23 +78,42 @@ Evaluate the target against the 7 fundamental trust dimensions:
 
 ## 3. How to Execute an Audit
 
-### Option A: Local Codebase Audit (PowerShell)
+The skill is fully self-contained and bundles its own audit engine in `trust_engine/` and CLI scanner at [scan_trust.py](./scripts/scan_trust.py).
+
+### Agent Execution Workflow
+1. Locate the bundled `scan_trust.py` inside this skill's `scripts/` directory.
+2. Run the scanner using Python against the target codebase directory or live URL.
+3. Review the terminal output or generated report and synthesize recommendations following the reporting schema below.
+
+### Command Reference
+
+#### Option A: Local Codebase Audit
 Run the bundled CLI scanner on the project directory:
 
-```powershell
-python "C:\Users\henry\.gemini\config\skills\trust-signal-auditor\scripts\scan_trust.py" --path .
+```bash
+# From within the skill directory:
+python scripts/scan_trust.py --path .
+
+# When installed globally ($HOME/.gemini/config/skills/trust-signal-auditor):
+# PowerShell:
+python "$HOME\.gemini\config\skills\trust-signal-auditor\scripts\scan_trust.py" --path .
+# Bash:
+python "$HOME/.gemini/config/skills/trust-signal-auditor/scripts/scan_trust.py" --path .
+
+# When installed in workspace (.agents/skills/trust-signal-auditor):
+python .agents/skills/trust-signal-auditor/scripts/scan_trust.py --path .
 ```
 
-To export the findings directly to a Markdown report:
-```powershell
-python "C:\Users\henry\.gemini\config\skills\trust-signal-auditor\scripts\scan_trust.py" --path . --output trust_audit_report.md
+To export findings directly to a Markdown report:
+```bash
+python scripts/scan_trust.py --path . --output trust_audit_report.md
 ```
 
-### Option B: Live URL Audit (PowerShell)
+#### Option B: Live URL Audit
 Audit a live website endpoint for HTTPS, response headers, and DOM trust signals:
 
-```powershell
-python "C:\Users\henry\.gemini\config\skills\trust-signal-auditor\scripts\scan_trust.py" --url https://example.com --output url_trust_audit.md
+```bash
+python scripts/scan_trust.py --url https://example.com --output url_trust_audit.md
 ```
 
 ---

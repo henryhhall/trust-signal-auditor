@@ -36,3 +36,23 @@ Deceptive patterns (also known as dark patterns) use cognitive biases, manipulat
 - **The Pattern**: A commercial website accepting credit card payments with no physical location, no legal business registration, no telephone number, and only a free webmail form.
 - **Why It Damages Trust**: Signals an anonymous fly-by-night operation that might disappear after payment.
 - **White-Hat Alternative**: Transparently display physical headquarters or registered corporate jurisdiction, EIN/VAT, and domain-matched contact email.
+
+### 7. [AP-SHA-01] Confirmshaming / Manipulative Opt-Out Copy
+- **The Pattern**: Framing opt-out choices with insulting or guilt-inducing copy (e.g. *"No thanks, I hate saving money"*, *"No, I prefer paying full price"*, *"I don't care about security"*).
+- **Why It Damages Trust**: Treats prospective customers disrespectfully, producing short-term annoyance and long-term brand resentment.
+- **White-Hat Alternative**: Use neutral, polite dismissive language: *"No thanks"*, *"Skip for now"*, or *"Dismiss"*.
+
+### 8. [AP-STK-01] Fabricated Scarcity / Deceptive Low-Stock Alerts
+- **The Pattern**: Hardcoding static or randomized alerts claiming *"Only 2 items left in stock!"* to artificially accelerate purchase velocity.
+- **Why It Damages Trust**: Easily exposed when refreshing or purchasing multiple quantities, triggering FTC deceptive marketing scrutiny.
+- **White-Hat Alternative**: Only display stock alerts when tied to live, real-time inventory tracking systems with authentic quantity thresholds.
+
+### 9. [AP-DRP-01] Drip Pricing / Concealed Mandatory Fees
+- **The Pattern**: Concealing mandatory service fees, administrative costs, or resort surcharges until the final checkout screen.
+- **Why It Damages Trust**: Violates FTC rules against hidden junk fees and causes immediate checkout abandonment.
+- **White-Hat Alternative**: Disclose all mandatory fees, taxes, and shipping rates clearly before initiating payment.
+
+### 10. [AP-CKW-01] Asymmetric Cookie Consent (Dark Cookie Walls)
+- **The Pattern**: Designing cookie consent banners where "Accept All" is high-contrast and instant, but "Reject" is omitted, low-contrast, or requires navigating multi-step settings.
+- **Why It Damages Trust**: Violates GDPR / ePrivacy directives on freely given consent and signals deceptive privacy ethics.
+- **White-Hat Alternative**: Provide symmetrical, equal-prominence "Accept All" and "Reject All" buttons on the first tier of the banner.

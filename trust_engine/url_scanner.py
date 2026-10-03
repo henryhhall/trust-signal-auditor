@@ -2,20 +2,27 @@
 
 This module fetches live web pages, verifies SSL/TLS encryption, inspects
 HTTP security headers, parses DOM elements for legal links, contact points,
-Schema.org JSON-LD, and tests for deceptive dark patterns.
-All code adheres to PEP 8.
+Schema.org JSON-LD, validates legal link resolution, and tests for deceptive dark patterns.
+All code strictly adheres to PEP 8.
 """
 
+from concurrent.futures import ThreadPoolExecutor
+import datetime
 import re
+import socket
+import ssl
+from typing import Any, Dict, List, Optional, Set, Tuple
 import urllib.parse
-from typing import Dict, List, Optional, Set
-import requests
+
 from bs4 import BeautifulSoup
+import requests
+
 from trust_engine.dark_pattern_detector import DarkPatternDetector
-from trust_engine.heuristics import CATEGORY_WEIGHTS, TRUST_RULES
+from trust_engine.heuristics import ARCHETYPE_WEIGHTS, CATEGORY_WEIGHTS, TRUST_RULES
 from trust_engine.models import (
     FindingSeverity,
     FindingType,
+    TrustArchetype,
     TrustCategory,
     TrustFinding,
     TrustReportData,
@@ -32,12 +39,18 @@ AUDIT_USER_AGENT = (
 class UrlScanner:
     """Performs dynamic trust signal and security header audits on live URLs."""
 
-    def __init__(self, url: str, timeout: int = 10) -> None:
+    def __init__(
+        self,
+        url: str,
+        timeout: int = 10,
+        archetype: str = "general",
+    ) -> None:
         """Initializes the live URL scanner.
 
         Args:
             url: The target website URL (e.g., https://example.com).
             timeout: HTTP request timeout in seconds.
+            archetype: Target business model archetype (e.g., saas, ecommerce).
         """
         if not url.startswith(("http://", "https://")):
             self.url = f"https://{url}"
@@ -45,6 +58,7 @@ class UrlScanner:
             self.url = url
 
         self.timeout = timeout
+        self.archetype = archetype.lower()
         self.parsed_url = urllib.parse.urlparse(self.url)
         self.domain = self.parsed_url.netloc.lower()
         self.dark_pattern_detector = DarkPatternDetector()
@@ -57,6 +71,7 @@ class UrlScanner:
         """
         all_findings: List[TrustFinding] = []
         signals_found: Set[str] = set()
+        metadata: Dict[str, Any] = {}
 
         # 1. Check HTTPS Enforcement
         if self.parsed_url.scheme == "https":
@@ -64,6 +79,10 @@ class UrlScanner:
             all_findings.append(
                 self._create_positive_finding("TR-SEC-01", self.url)
             )
+            # Inspect TLS certificate and handshake parameters
+            tls_meta = self._inspect_tls(signals_found, all_findings)
+            if tls_meta:
+                metadata["tls"] = tls_meta
         else:
             all_findings.append(
                 TrustFinding(
@@ -87,6 +106,8 @@ class UrlScanner:
                 timeout=self.timeout,
                 allow_redirects=True,
             )
+            metadata["latency_seconds"] = round(response.elapsed.total_seconds(), 3)
+            metadata["status_code"] = response.status_code
             html_text = response.text
             response_headers = response.headers
         except requests.RequestException as err:
@@ -108,6 +129,8 @@ class UrlScanner:
                 timestamp=self._current_timestamp(),
                 score=TrustScore(grade="F", covenant_status="Connection Failed"),
                 findings=all_findings,
+                archetype=self.archetype,
+                metadata=metadata,
             )
 
         # 3. Analyze HTTP Security Headers
@@ -136,7 +159,101 @@ class UrlScanner:
             timestamp=self._current_timestamp(),
             score=score,
             findings=all_findings,
+            archetype=self.archetype,
+            metadata=metadata,
         )
+
+    def _inspect_tls(
+        self,
+        signals_found: Set[str],
+        findings: List[TrustFinding],
+    ) -> Optional[Dict[str, Any]]:
+        """Connects directly via SSL socket to evaluate certificate validity.
+
+        Args:
+            signals_found: Accumulated signal IDs set.
+            findings: Accumulated findings list.
+
+        Returns:
+            Dictionary containing TLS diagnostic metadata, or None on failure.
+        """
+        hostname = self.parsed_url.hostname
+        if not hostname:
+            return None
+
+        port = self.parsed_url.port or 443
+        ctx = ssl.create_default_context()
+
+        try:
+            with socket.create_connection((hostname, port), timeout=self.timeout) as sock:
+                with ctx.wrap_socket(sock, server_hostname=hostname) as ssock:
+                    cert = ssock.getpeercert()
+                    tls_version = ssock.version()
+
+                    if not cert:
+                        return None
+
+                    # Parse expiration date
+                    not_after_str = cert.get("notAfter", "")
+                    # Format: 'May 20 12:00:00 2026 GMT'
+                    not_after_dt = datetime.datetime.strptime(
+                        not_after_str, "%b %d %H:%M:%S %Y %Z"
+                    ).replace(tzinfo=datetime.timezone.utc)
+                    now_utc = datetime.datetime.now(datetime.timezone.utc)
+                    days_remaining = (not_after_dt - now_utc).days
+
+                    issuer_dict = dict(x[0] for x in cert.get("issuer", ()))
+                    issuer_org = issuer_dict.get("organizationName", issuer_dict.get("commonName", "Unknown CA"))
+
+                    tls_info = {
+                        "tls_version": tls_version,
+                        "issuer": issuer_org,
+                        "expires_at": not_after_dt.isoformat(),
+                        "days_remaining": days_remaining,
+                    }
+
+                    if days_remaining > 14:
+                        signals_found.add("TR-SEC-05")
+                        findings.append(
+                            self._create_positive_finding(
+                                "TR-SEC-05",
+                                f"{hostname}:{port}",
+                                snippet=f"TLS: {tls_version} | Issuer: {issuer_org} | Valid for {days_remaining} days",
+                            )
+                        )
+                    else:
+                        findings.append(
+                            TrustFinding(
+                                rule_id="TR-SEC-05-EXP",
+                                title="TLS Certificate Expiring Soon",
+                                category=TrustCategory.SECURITY,
+                                finding_type=FindingType.DEFICIT,
+                                severity=FindingSeverity.HIGH,
+                                description=(
+                                    f"TLS certificate expires in {days_remaining} days "
+                                    f"(Expires: {not_after_dt.strftime('%Y-%m-%d')})."
+                                ),
+                                recommendation="Renew TLS certificate promptly to avoid browser security warnings.",
+                                impact_points=-10.0,
+                                file_path=f"{hostname}:{port}",
+                            )
+                        )
+                    return tls_info
+        except (ssl.SSLError, socket.error, ValueError) as err:
+            findings.append(
+                TrustFinding(
+                    rule_id="TR-SEC-05-ERR",
+                    title="TLS Handshake or Certificate Verification Error",
+                    category=TrustCategory.SECURITY,
+                    finding_type=FindingType.DEFICIT,
+                    severity=FindingSeverity.CRITICAL,
+                    description=f"TLS certificate check failed: {err}",
+                    recommendation="Install a trusted certificate from an accredited Certificate Authority.",
+                    impact_points=-20.0,
+                    file_path=str(hostname),
+                )
+            )
+            return None
 
     def _analyze_headers(
         self,
@@ -199,25 +316,36 @@ class UrlScanner:
         """Evaluates DOM structure for links, policies, schema, and contact info."""
         all_text = soup.get_text()
         links = soup.find_all("a", href=True)
-        hrefs = [a["href"].lower() for a in links]
+        raw_hrefs = [a["href"].strip() for a in links if a["href"].strip()]
+        hrefs = [h.lower() for h in raw_hrefs]
 
-        # Legal Policies (Privacy, Terms, Refund, Cookie)
-        for href in hrefs:
-            if "privacy" in href and "TR-LEG-01" not in signals_found:
+        # Legal Policies Discovery
+        legal_links_to_test: List[str] = []
+
+        for original_href, lower_href in zip(raw_hrefs, hrefs):
+            if "privacy" in lower_href and "TR-LEG-01" not in signals_found:
                 signals_found.add("TR-LEG-01")
-                findings.append(self._create_positive_finding("TR-LEG-01", href))
+                findings.append(self._create_positive_finding("TR-LEG-01", lower_href))
+                legal_links_to_test.append(original_href)
 
-            if ("terms" in href or "tos" in href) and "TR-LEG-02" not in signals_found:
+            if ("terms" in lower_href or "tos" in lower_href) and "TR-LEG-02" not in signals_found:
                 signals_found.add("TR-LEG-02")
-                findings.append(self._create_positive_finding("TR-LEG-02", href))
+                findings.append(self._create_positive_finding("TR-LEG-02", lower_href))
+                legal_links_to_test.append(original_href)
 
-            if ("refund" in href or "return" in href or "cancellation" in href) and "TR-LEG-03" not in signals_found:
+            is_refund_link = any(term in lower_href for term in ["refund", "return", "cancellation"])
+            if is_refund_link and "TR-LEG-03" not in signals_found:
                 signals_found.add("TR-LEG-03")
-                findings.append(self._create_positive_finding("TR-LEG-03", href))
+                findings.append(self._create_positive_finding("TR-LEG-03", lower_href))
+                legal_links_to_test.append(original_href)
 
-            if "cookie" in href and "TR-LEG-04" not in signals_found:
+            if "cookie" in lower_href and "TR-LEG-04" not in signals_found:
                 signals_found.add("TR-LEG-04")
-                findings.append(self._create_positive_finding("TR-LEG-04", href))
+                findings.append(self._create_positive_finding("TR-LEG-04", lower_href))
+
+        # Deep legal links verification (check for 404 dead links)
+        if legal_links_to_test:
+            self._verify_legal_links(legal_links_to_test, signals_found, findings)
 
         # Check for Physical Address in footer or page text
         address_pattern = re.compile(
@@ -304,6 +432,70 @@ class UrlScanner:
                 signals_found.add("TR-SEM-03")
                 findings.append(self._create_positive_finding("TR-SEM-03", "JSON-LD"))
 
+    def _verify_legal_links(
+        self,
+        links: List[str],
+        signals_found: Set[str],
+        findings: List[TrustFinding],
+    ) -> None:
+        """Issues requests to test whether legal policy links resolve successfully (HTTP 200).
+
+        Args:
+            links: List of relative or absolute legal URL strings.
+            signals_found: Active signals found set.
+            findings: Active findings list.
+        """
+        broken_links: List[str] = []
+        verified_count = 0
+
+        def check_link(target: str) -> Tuple[str, bool]:
+            resolved = urllib.parse.urljoin(self.url, target)
+            if resolved.endswith("#") or resolved == self.url:
+                return resolved, False
+            try:
+                res = requests.head(
+                    resolved,
+                    headers={"User-Agent": AUDIT_USER_AGENT},
+                    timeout=5,
+                    allow_redirects=True,
+                )
+                return resolved, res.status_code < 400
+            except requests.RequestException:
+                return resolved, False
+
+        with ThreadPoolExecutor(max_workers=min(4, len(links))) as executor:
+            results = list(executor.map(check_link, links))
+
+        for full_url, is_ok in results:
+            if is_ok:
+                verified_count += 1
+            else:
+                broken_links.append(full_url)
+
+        if verified_count > 0 and not broken_links:
+            signals_found.add("TR-LEG-06")
+            findings.append(
+                self._create_positive_finding(
+                    "TR-LEG-06",
+                    self.url,
+                    snippet=f"Verified {verified_count} active legal policy link(s) (HTTP 200 OK)",
+                )
+            )
+        elif broken_links:
+            findings.append(
+                TrustFinding(
+                    rule_id="TR-LEG-06-DEF",
+                    title="Broken Legal Policy Links Detected",
+                    category=TrustCategory.LEGAL,
+                    finding_type=FindingType.DEFICIT,
+                    severity=FindingSeverity.HIGH,
+                    description=f"Legal policy link failed to resolve: {', '.join(broken_links[:2])}",
+                    recommendation="Fix broken legal policy URLs in footer to prevent customer confusion.",
+                    impact_points=-10.0,
+                    file_path=broken_links[0],
+                )
+            )
+
     def _check_remote_standard_files(
         self,
         signals_found: Set[str],
@@ -315,7 +507,7 @@ class UrlScanner:
         # 1. security.txt
         sec_url = f"{base_origin}/.well-known/security.txt"
         try:
-            res = requests.head(
+            res = requests.get(
                 sec_url,
                 timeout=5,
                 headers={"User-Agent": AUDIT_USER_AGENT},
@@ -399,9 +591,17 @@ class UrlScanner:
             if rule_id in signals_found:
                 category_earned[cat] += rule["points"]
 
+        # Resolve archetype weights
+        archetype_key = TrustArchetype.GENERAL
+        for arch in TrustArchetype:
+            if arch.value == self.archetype:
+                archetype_key = arch
+                break
+        weights = ARCHETYPE_WEIGHTS.get(archetype_key, CATEGORY_WEIGHTS)
+
         category_scores: Dict[str, float] = {}
         weighted_sum = 0.0
-        for cat, weight in CATEGORY_WEIGHTS.items():
+        for cat, weight in weights.items():
             max_pts = category_max[cat]
             earned = category_earned[cat]
             pct = (earned / max_pts * 100.0) if max_pts > 0 else 0.0
@@ -436,11 +636,10 @@ class UrlScanner:
             total_anti_patterns=anti_pattern_count,
             grade=grade,
             covenant_status=covenant,
+            archetype=self.archetype,
         )
 
     @staticmethod
     def _current_timestamp() -> str:
         """Returns the current ISO-formatted UTC timestamp."""
-        import datetime
-
         return datetime.datetime.now(datetime.timezone.utc).isoformat()

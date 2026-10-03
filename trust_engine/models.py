@@ -6,7 +6,7 @@ throughout the trust signal auditing pipeline. All models adhere to PEP 8.
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 
 class TrustCategory(str, Enum):
@@ -19,6 +19,17 @@ class TrustCategory(str, Enum):
     COMMERCIAL = "Commercial Transparency"
     SUPPORT = "Support & Contactability"
     SEMANTIC = "Machine & Structured Data"
+
+
+class TrustArchetype(str, Enum):
+    """Business model archetypes used to tailor trust scoring weights."""
+
+    GENERAL = "general"
+    SAAS = "saas"
+    ECOMMERCE = "ecommerce"
+    AGENCY = "agency"
+    CONTENT = "content"
+    OPEN_SOURCE = "opensource"
 
 
 class FindingType(str, Enum):
@@ -83,6 +94,7 @@ class TrustScore:
         total_anti_patterns: Count of deceptive or dark patterns detected.
         grade: Letter grade representation ('A+', 'A', 'B', 'C', 'D', 'F').
         covenant_status: Summary verification of 100% white-hat status.
+        archetype: Business model archetype applied for scoring weights.
     """
 
     total_score: float = 0.0
@@ -92,6 +104,7 @@ class TrustScore:
     total_anti_patterns: int = 0
     grade: str = "F"
     covenant_status: str = "Compliant"
+    archetype: str = "general"
 
     @classmethod
     def calculate_grade(cls, score: float, anti_patterns: int) -> str:
@@ -131,6 +144,8 @@ class TrustReportData:
         timestamp: ISO format string indicating when the audit was conducted.
         score: Computed TrustScore object.
         findings: Ordered list of TrustFinding objects.
+        archetype: Business archetype used during analysis.
+        metadata: Optional dictionary with extra diagnostic details (TLS, latency, etc.).
     """
 
     target_name: str
@@ -138,3 +153,5 @@ class TrustReportData:
     timestamp: str
     score: TrustScore
     findings: List[TrustFinding] = field(default_factory=list)
+    archetype: str = "general"
+    metadata: Dict[str, Any] = field(default_factory=dict)

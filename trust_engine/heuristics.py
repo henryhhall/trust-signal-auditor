@@ -9,6 +9,7 @@ from typing import Any, Dict
 from trust_engine.models import (
     FindingSeverity,
     FindingType,
+    TrustArchetype,
     TrustCategory,
 )
 
@@ -21,6 +22,56 @@ CATEGORY_WEIGHTS: Dict[TrustCategory, float] = {
     TrustCategory.COMMERCIAL: 0.12,
     TrustCategory.SUPPORT: 0.10,
     TrustCategory.SEMANTIC: 0.08,
+}
+
+# Archetype-tailored category weight profiles
+ARCHETYPE_WEIGHTS: Dict[TrustArchetype, Dict[TrustCategory, float]] = {
+    TrustArchetype.GENERAL: CATEGORY_WEIGHTS,
+    TrustArchetype.SAAS: {
+        TrustCategory.SECURITY: 0.24,
+        TrustCategory.LEGAL: 0.20,
+        TrustCategory.SUPPORT: 0.16,
+        TrustCategory.SOCIAL_PROOF: 0.16,
+        TrustCategory.COMMERCIAL: 0.10,
+        TrustCategory.SEMANTIC: 0.08,
+        TrustCategory.IDENTITY: 0.06,
+    },
+    TrustArchetype.ECOMMERCE: {
+        TrustCategory.COMMERCIAL: 0.22,
+        TrustCategory.SECURITY: 0.20,
+        TrustCategory.SOCIAL_PROOF: 0.20,
+        TrustCategory.LEGAL: 0.18,
+        TrustCategory.SUPPORT: 0.10,
+        TrustCategory.IDENTITY: 0.06,
+        TrustCategory.SEMANTIC: 0.04,
+    },
+    TrustArchetype.AGENCY: {
+        TrustCategory.IDENTITY: 0.25,
+        TrustCategory.SOCIAL_PROOF: 0.25,
+        TrustCategory.SUPPORT: 0.16,
+        TrustCategory.LEGAL: 0.14,
+        TrustCategory.SECURITY: 0.10,
+        TrustCategory.COMMERCIAL: 0.05,
+        TrustCategory.SEMANTIC: 0.05,
+    },
+    TrustArchetype.CONTENT: {
+        TrustCategory.IDENTITY: 0.25,
+        TrustCategory.LEGAL: 0.20,
+        TrustCategory.SEMANTIC: 0.18,
+        TrustCategory.SECURITY: 0.15,
+        TrustCategory.SOCIAL_PROOF: 0.12,
+        TrustCategory.SUPPORT: 0.05,
+        TrustCategory.COMMERCIAL: 0.05,
+    },
+    TrustArchetype.OPEN_SOURCE: {
+        TrustCategory.LEGAL: 0.25,
+        TrustCategory.SECURITY: 0.25,
+        TrustCategory.SEMANTIC: 0.20,
+        TrustCategory.IDENTITY: 0.15,
+        TrustCategory.SOCIAL_PROOF: 0.10,
+        TrustCategory.SUPPORT: 0.05,
+        TrustCategory.COMMERCIAL: 0.00,
+    },
 }
 
 # Master catalogue of white-hat trust rules
@@ -186,6 +237,20 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
             "PGP keys, and your vulnerability disclosure policy."
         ),
     },
+    "TR-LEG-06": {
+        "title": "Verifiable Active Legal Policies (No Broken Links)",
+        "category": TrustCategory.LEGAL,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.HIGH,
+        "points": 20.0,
+        "description": (
+            "Legal policy links resolve with HTTP 200 rather than placeholder "
+            "anchors or 404 dead links."
+        ),
+        "recommendation": (
+            "Ensure all footer and checkout policy links point to active, published pages."
+        ),
+    },
 
     # -------------------------------------------------------------------------
     # 3. Security & Technical Integrity
@@ -249,6 +314,21 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "recommendation": (
             "Implement accessible hidden honeypots or privacy-first CAPTCHA "
             "alternatives (like Cloudflare Turnstile) on contact and sign-up forms."
+        ),
+    },
+    "TR-SEC-05": {
+        "title": "Valid Production TLS Certificate & Modern Ciphers",
+        "category": TrustCategory.SECURITY,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.HIGH,
+        "points": 20.0,
+        "description": (
+            "A valid, unexpired TLS certificate from an accredited CA using "
+            "modern protocols (TLS 1.2 or 1.3) verifies secure encrypted communication."
+        ),
+        "recommendation": (
+            "Ensure TLS certificates are renewed automatically at least 30 days "
+            "prior to expiration and enforce modern cipher suites."
         ),
     },
 
@@ -564,6 +644,67 @@ ANTI_PATTERNS: Dict[str, Dict[str, Any]] = {
         "recommendation": (
             "Follow the FTC 'Click-to-Cancel' standard: cancelling a service "
             "must be as simple and frictionless as signing up."
+        ),
+    },
+    "AP-SHA-01": {
+        "title": "Confirmshaming / Manipulative Opt-Out Copy",
+        "category": TrustCategory.COMMERCIAL,
+        "type": FindingType.ANTI_PATTERN,
+        "severity": FindingSeverity.HIGH,
+        "penalty_points": 15.0,
+        "description": (
+            "Manipulative copy on opt-out buttons designed to shame or guilt "
+            "the user (e.g., 'No thanks, I hate saving money', 'No, I prefer paying full price')."
+        ),
+        "recommendation": (
+            "Use neutral, respectful dismissal language on all dialogs and popups "
+            "(e.g., 'No thanks', 'Close', or 'Skip')."
+        ),
+    },
+    "AP-STK-01": {
+        "title": "Fabricated Scarcity / Deceptive Low-Stock Alerts",
+        "category": TrustCategory.COMMERCIAL,
+        "type": FindingType.ANTI_PATTERN,
+        "severity": FindingSeverity.CRITICAL,
+        "penalty_points": 20.0,
+        "description": (
+            "Hardcoded or randomized low-stock alerts ('Only 2 left in stock!') "
+            "lacking dynamic inventory binding to pressure immediate purchase."
+        ),
+        "recommendation": (
+            "Remove hardcoded stock warnings. Connect stock counters strictly "
+            "to real-time inventory management databases."
+        ),
+    },
+    "AP-DRP-01": {
+        "title": "Drip Pricing / Concealed Mandatory Fees",
+        "category": TrustCategory.COMMERCIAL,
+        "type": FindingType.ANTI_PATTERN,
+        "severity": FindingSeverity.CRITICAL,
+        "penalty_points": 20.0,
+        "description": (
+            "Withholding mandatory handling, service, or administrative fees "
+            "until the final payment step to artificially deflate upfront prices."
+        ),
+        "recommendation": (
+            "Comply with FTC and EU omnibus directives by stating all mandatory "
+            "charges and estimated taxes prominently upfront."
+        ),
+    },
+    "AP-CKW-01": {
+        "title": "Asymmetric Cookie Consent / Deceptive Consent Wall",
+        "category": TrustCategory.LEGAL,
+        "type": FindingType.ANTI_PATTERN,
+        "severity": FindingSeverity.HIGH,
+        "penalty_points": 15.0,
+        "description": (
+            "Cookie banners where 'Accept All' is high-contrast and prominent, "
+            "while 'Reject All' is omitted, buried in nested sub-menus, or "
+            "rendered in low-contrast invisible styling."
+        ),
+        "recommendation": (
+            "Provide symmetrical, equally visible 'Accept' and 'Reject' actions "
+            "on the primary tier of cookie consent dialogs."
         ),
     },
 }

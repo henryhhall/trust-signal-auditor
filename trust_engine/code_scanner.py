@@ -3,19 +3,23 @@
 This module traverses project directories, parses template files (HTML, JSX,
 TSX, Astro, PHP, Vue, Svelte, Markdown), inspects configuration files, and
 evaluates the presence of white-hat trust signals alongside deceptive anti-patterns.
-All code adheres to PEP 8.
+All code strictly adheres to PEP 8.
 """
 
+from concurrent.futures import ThreadPoolExecutor
+import fnmatch
 import json
 import os
-import re
 from pathlib import Path
-from typing import Dict, List, Optional, Set
+import re
+from typing import Dict, List, Optional, Set, Tuple
+
 from trust_engine.dark_pattern_detector import DarkPatternDetector
-from trust_engine.heuristics import CATEGORY_WEIGHTS, TRUST_RULES
+from trust_engine.heuristics import ARCHETYPE_WEIGHTS, CATEGORY_WEIGHTS, TRUST_RULES
 from trust_engine.models import (
     FindingSeverity,
     FindingType,
+    TrustArchetype,
     TrustCategory,
     TrustFinding,
     TrustReportData,
@@ -47,20 +51,58 @@ EXCLUDED_DIRS: Set[str] = {
     "__pycache__",
     ".venv",
     "venv",
+    ".turbo",
+    ".svelte-kit",
+    ".cache",
+    "coverage",
+    "vendor",
+    "Pods",
+    "target",
+    "bin",
+    "obj",
+    "tests",
+    "test",
+    "spec",
+    ".pytest_cache",
+}
+
+# Domains commonly used as placeholders or in documentation examples
+PLACEHOLDER_DOMAINS: Set[str] = {
+    "example.com",
+    "example.org",
+    "example.net",
+    "domain.com",
+    "yourdomain.com",
+    "company.com",
+    "mycompany.com",
+    "placeholder.com",
+    "test.com",
+    "site.com",
+    "localhost",
 }
 
 
 class CodebaseScanner:
     """Performs static analysis across repository files to audit trust signals."""
 
-    def __init__(self, root_dir: str) -> None:
-        """Initializes the scanner with the target root directory.
+    def __init__(
+        self,
+        root_dir: str,
+        archetype: str = "general",
+        max_workers: int = 4,
+    ) -> None:
+        """Initializes the scanner with the target root directory and archetype.
 
         Args:
-            root_dir: The path to the root folder of the project codebase.
+            root_dir: Path to the root folder of the project codebase.
+            archetype: Target business model archetype (e.g., saas, ecommerce).
+            max_workers: Maximum worker threads for concurrent file scanning.
         """
         self.root_path = Path(root_dir).resolve()
+        self.archetype = archetype.lower()
+        self.max_workers = max(1, max_workers)
         self.dark_pattern_detector = DarkPatternDetector()
+        self.ignore_patterns: List[str] = self._load_ignore_patterns()
 
         # Regular expressions for identifying positive trust signals
         self._address_pattern = re.compile(
@@ -79,8 +121,7 @@ class CodebaseScanner:
         )
 
         self._domain_email_pattern = re.compile(
-            r"mailto:[a-zA-Z0-9._%+-]+@(?!gmail\.com|yahoo\.com|hotmail\.com|"
-            r"outlook\.com|aol\.com)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}",
+            r"mailto:([a-zA-Z0-9._%+-]+@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,}))",
             re.IGNORECASE,
         )
 
@@ -116,6 +157,47 @@ class CodebaseScanner:
             re.IGNORECASE,
         )
 
+        self._jsonld_pattern = re.compile(
+            r"<script[^>]+type=['\"]application/ld\+json['\"][^>]*>(.*?)</script>",
+            re.IGNORECASE | re.DOTALL,
+        )
+
+    def _load_ignore_patterns(self) -> List[str]:
+        """Loads path ignore rules from .gitignore and .trustignore if present.
+
+        Returns:
+            List of glob patterns to ignore during file discovery.
+        """
+        patterns: List[str] = []
+        for ignore_file in [self.root_path / ".gitignore", self.root_path / ".trustignore"]:
+            if ignore_file.exists():
+                try:
+                    for line in ignore_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+                        stripped = line.strip()
+                        if stripped and not stripped.startswith("#"):
+                            patterns.append(stripped)
+                except OSError:
+                    continue
+        return patterns
+
+    def _is_ignored(self, path: Path) -> bool:
+        """Determines if a file path matches any active ignore rule.
+
+        Args:
+            path: Target file Path.
+
+        Returns:
+            True if path should be skipped, False otherwise.
+        """
+        rel_str = str(path.relative_to(self.root_path)).replace("\\", "/")
+        for pat in self.ignore_patterns:
+            pat_clean = pat.rstrip("/")
+            if fnmatch.fnmatch(rel_str, pat_clean) or fnmatch.fnmatch(path.name, pat_clean):
+                return True
+            if pat.endswith("/") and fnmatch.fnmatch(f"{rel_str}/", f"*{pat_clean}/*"):
+                return True
+        return False
+
     def scan(self) -> TrustReportData:
         """Executes a full static audit over the codebase.
 
@@ -128,29 +210,21 @@ class CodebaseScanner:
         # Track signals discovered across the entire project
         signals_found: Set[str] = set()
 
-        for file_path in files_to_scan:
-            try:
-                content = file_path.read_text(encoding="utf-8", errors="ignore")
-                rel_path = str(file_path.relative_to(self.root_path))
-            except OSError:
-                continue
+        # Read and analyze files in parallel using worker threads
+        with ThreadPoolExecutor(max_workers=self.max_workers) as executor:
+            file_results = list(executor.map(self._process_single_file, files_to_scan))
 
-            # 1. Detect anti-patterns in file
-            anti_findings = self.dark_pattern_detector.scan_content(
-                content, file_path=rel_path
-            )
-            all_findings.extend(anti_findings)
+        for file_findings, file_signals in file_results:
+            all_findings.extend(file_findings)
+            signals_found.update(file_signals)
 
-            # 2. Check for Positive Trust Signals
-            self._evaluate_file_signals(content, rel_path, signals_found, all_findings)
-
-        # 3. Check for specific root standard files (security.txt, robots.txt, llms.txt)
+        # Check for specific root standard files (security.txt, robots.txt, llms.txt)
         self._check_standard_files(signals_found, all_findings)
 
-        # 4. Synthesize missing recommendations (opportunities / deficits)
+        # Synthesize missing recommendations (opportunities / deficits)
         self._synthesize_missing_signals(signals_found, all_findings)
 
-        # 5. Compute the final TrustScore
+        # Compute the final TrustScore using archetype weights
         score = self._compute_score(all_findings, signals_found)
 
         return TrustReportData(
@@ -159,7 +233,37 @@ class CodebaseScanner:
             timestamp=self._current_timestamp(),
             score=score,
             findings=all_findings,
+            archetype=self.archetype,
         )
+
+    def _process_single_file(self, file_path: Path) -> Tuple[List[TrustFinding], Set[str]]:
+        """Processes a single file for anti-patterns and trust signals.
+
+        Args:
+            file_path: Path to target file.
+
+        Returns:
+            Tuple of (findings list, signals found set).
+        """
+        findings: List[TrustFinding] = []
+        signals: Set[str] = set()
+
+        try:
+            content = file_path.read_text(encoding="utf-8", errors="ignore")
+            rel_path = str(file_path.relative_to(self.root_path)).replace("\\", "/")
+        except OSError:
+            return findings, signals
+
+        # 1. Detect anti-patterns in file
+        anti_findings = self.dark_pattern_detector.scan_content(
+            content, file_path=rel_path
+        )
+        findings.extend(anti_findings)
+
+        # 2. Check for positive trust signals
+        self._evaluate_file_signals(content, rel_path, signals, findings)
+
+        return findings, signals
 
     def _collect_files(self) -> List[Path]:
         """Discovers eligible files across the codebase, respecting exclusions.
@@ -171,6 +275,10 @@ class CodebaseScanner:
         for root, dirs, files in os.walk(self.root_path):
             dirs[:] = [d for d in dirs if d not in EXCLUDED_DIRS]
             for file_name in files:
+                file_p = Path(root) / file_name
+                if self._is_ignored(file_p):
+                    continue
+
                 ext = os.path.splitext(file_name)[1].lower()
                 if ext in CODE_EXTENSIONS or file_name in {
                     "security.txt",
@@ -180,7 +288,7 @@ class CodebaseScanner:
                     "vercel.json",
                     "netlify.toml",
                 }:
-                    collected.append(Path(root) / file_name)
+                    collected.append(file_p)
         return collected
 
     def _evaluate_file_signals(
@@ -192,38 +300,51 @@ class CodebaseScanner:
     ) -> None:
         """Evaluates single-file content against positive trust heuristics."""
         lower_content = content.lower()
+        file_basename = os.path.basename(rel_path).lower()
+
+        # Skip package dependency manifests for frontend visual checks
+        is_manifest = file_basename in {
+            "package.json",
+            "composer.json",
+            "requirements.txt",
+            "package-lock.json",
+            "yarn.lock",
+            "pnpm-lock.yaml",
+        }
 
         # TR-ID-01: Physical Address
-        if "TR-ID-01" not in signals_found and self._address_pattern.search(content):
-            match = self._address_pattern.search(content)
+        if "TR-ID-01" not in signals_found and (match := self._address_pattern.search(content)):
             signals_found.add("TR-ID-01")
             findings.append(
                 self._create_positive_finding(
                     "TR-ID-01",
                     rel_path,
-                    snippet=match.group(0) if match else None,
+                    snippet=match.group(0),
                 )
             )
 
         # TR-ID-02: Company Registration Number / VAT / EIN
-        if "TR-ID-02" not in signals_found and self._company_reg_pattern.search(content):
-            match = self._company_reg_pattern.search(content)
+        if "TR-ID-02" not in signals_found and (match := self._company_reg_pattern.search(content)):
             signals_found.add("TR-ID-02")
             findings.append(
                 self._create_positive_finding(
                     "TR-ID-02",
                     rel_path,
-                    snippet=match.group(0) if match else None,
+                    snippet=match.group(0),
                 )
             )
 
         # TR-ID-03: Domain-matched email vs generic webmail
         if "TR-ID-03" not in signals_found:
-            if self._domain_email_pattern.search(content):
-                signals_found.add("TR-ID-03")
-                findings.append(
-                    self._create_positive_finding("TR-ID-03", rel_path)
-                )
+            if email_match := self._domain_email_pattern.search(content):
+                full_email = email_match.group(1).lower()
+                domain_part = email_match.group(2).lower()
+                # Verify email is not a generic placeholder
+                if domain_part not in PLACEHOLDER_DOMAINS:
+                    signals_found.add("TR-ID-03")
+                    findings.append(
+                        self._create_positive_finding("TR-ID-03", rel_path, snippet=full_email)
+                    )
             elif self._free_email_pattern.search(content):
                 # Flag free webmail usage on business site as a deficit
                 findings.append(
@@ -248,9 +369,15 @@ class CodebaseScanner:
 
         # TR-ID-04: Team / Leadership page or LinkedIn links
         if "TR-ID-04" not in signals_found:
-            if "linkedin.com/in/" in lower_content or (
-                "team" in lower_content and "leadership" in lower_content
-            ):
+            has_linkedin = "linkedin.com/in/" in lower_content
+            has_team_section = bool(
+                re.search(
+                    r"<(?:section|div|h[1-6]|nav)[^>]*class=['\"][^'\"]*(?:team|leadership|about-us)",
+                    content,
+                    re.IGNORECASE,
+                )
+            )
+            if has_linkedin or has_team_section:
                 signals_found.add("TR-ID-04")
                 findings.append(
                     self._create_positive_finding("TR-ID-04", rel_path)
@@ -258,7 +385,7 @@ class CodebaseScanner:
 
         # TR-LEG-01: Privacy Policy
         if "TR-LEG-01" not in signals_found:
-            if "privacy policy" in lower_content or "privacy-policy" in lower_content:
+            if re.search(r"href=['\"][^'\"]*(?:privacy|privacy-policy)", content, re.IGNORECASE):
                 signals_found.add("TR-LEG-01")
                 findings.append(
                     self._create_positive_finding("TR-LEG-01", rel_path)
@@ -266,11 +393,7 @@ class CodebaseScanner:
 
         # TR-LEG-02: Terms of Service
         if "TR-LEG-02" not in signals_found:
-            if (
-                "terms of service" in lower_content
-                or "terms of use" in lower_content
-                or "terms-and-conditions" in lower_content
-            ):
+            if re.search(r"href=['\"][^'\"]*(?:terms|terms-of-service|terms-of-use|tos)", content, re.IGNORECASE):
                 signals_found.add("TR-LEG-02")
                 findings.append(
                     self._create_positive_finding("TR-LEG-02", rel_path)
@@ -278,11 +401,7 @@ class CodebaseScanner:
 
         # TR-LEG-03: Refund & Cancellation Policy
         if "TR-LEG-03" not in signals_found:
-            if (
-                "refund policy" in lower_content
-                or "return policy" in lower_content
-                or "cancellation policy" in lower_content
-            ):
+            if re.search(r"href=['\"][^'\"]*(?:refund|return-policy|cancellation)", content, re.IGNORECASE):
                 signals_found.add("TR-LEG-03")
                 findings.append(
                     self._create_positive_finding("TR-LEG-03", rel_path)
@@ -290,7 +409,7 @@ class CodebaseScanner:
 
         # TR-LEG-04: Cookie Consent
         if "TR-LEG-04" not in signals_found:
-            if "cookie policy" in lower_content or "cookieconsent" in lower_content:
+            if "cookieconsent" in lower_content or "cookie-banner" in lower_content or "cookie_notice" in lower_content:
                 signals_found.add("TR-LEG-04")
                 findings.append(
                     self._create_positive_finding("TR-LEG-04", rel_path)
@@ -303,9 +422,17 @@ class CodebaseScanner:
                 self._create_positive_finding("TR-SEC-02", rel_path)
             )
 
-        # TR-SEC-03: Secure Payment Provider Badges
-        if "TR-SEC-03" not in signals_found:
-            if any(term in lower_content for term in ["stripe", "paypal", "apple pay", "pci-dss"]):
+        # TR-SEC-03: Secure Payment Provider Badges (require UI context, ignore npm manifest)
+        if "TR-SEC-03" not in signals_found and not is_manifest:
+            has_badge_ui = bool(
+                re.search(
+                    r"(?:alt=['\"][^'\"]*(?:stripe|paypal|apple\s+pay|pci-dss)[^'\"]*['\"]|"
+                    r"class=['\"][^'\"]*(?:payment-badge|checkout-badge|trust-badge)[^'\"]*['\"])",
+                    content,
+                    re.IGNORECASE,
+                )
+            )
+            if has_badge_ui:
                 signals_found.add("TR-SEC-03")
                 findings.append(
                     self._create_positive_finding("TR-SEC-03", rel_path)
@@ -330,7 +457,7 @@ class CodebaseScanner:
             )
 
         # TR-COM-01: Transparent Pricing
-        if "TR-COM-01" not in signals_found:
+        if "TR-COM-01" not in signals_found and not is_manifest:
             if (
                 "pricing" in lower_content
                 and ("$" in content or "€" in content or "£" in content)
@@ -376,23 +503,38 @@ class CodebaseScanner:
                     self._create_positive_finding("TR-SUP-02", rel_path)
                 )
 
-        # TR-SEM-01 to TR-SEM-03: Schema.org structured data
-        if "application/ld+json" in content:
-            if "Organization" in content or "LocalBusiness" in content:
-                signals_found.add("TR-SEM-01")
-                findings.append(
-                    self._create_positive_finding("TR-SEM-01", rel_path)
-                )
-            if "address" in content and "contactPoint" in content:
-                signals_found.add("TR-SEM-02")
-                findings.append(
-                    self._create_positive_finding("TR-SEM-02", rel_path)
-                )
-            if "sameAs" in content:
-                signals_found.add("TR-SEM-03")
-                findings.append(
-                    self._create_positive_finding("TR-SEM-03", rel_path)
-                )
+        # TR-SEM-01 to TR-SEM-03: Schema.org structured data (validated via json parsing)
+        for schema_block in self._jsonld_pattern.findall(content):
+            try:
+                schema_data = json.loads(schema_block.strip())
+                items = schema_data if isinstance(schema_data, list) else [schema_data]
+                for item in items:
+                    if not isinstance(item, dict):
+                        continue
+                    schema_type = str(item.get("@type", ""))
+                    if "Organization" in schema_type or "LocalBusiness" in schema_type:
+                        if "TR-SEM-01" not in signals_found:
+                            signals_found.add("TR-SEM-01")
+                            findings.append(self._create_positive_finding("TR-SEM-01", rel_path))
+                        if "address" in item and "contactPoint" in item:
+                            if "TR-SEM-02" not in signals_found:
+                                signals_found.add("TR-SEM-02")
+                                findings.append(self._create_positive_finding("TR-SEM-02", rel_path))
+                        if "sameAs" in item:
+                            if "TR-SEM-03" not in signals_found:
+                                signals_found.add("TR-SEM-03")
+                                findings.append(self._create_positive_finding("TR-SEM-03", rel_path))
+            except (json.JSONDecodeError, AttributeError):
+                # Fallback to string matching if JSON contains template expressions
+                if "Organization" in schema_block or "LocalBusiness" in schema_block:
+                    signals_found.add("TR-SEM-01")
+                    findings.append(self._create_positive_finding("TR-SEM-01", rel_path))
+                if "address" in schema_block and "contactPoint" in schema_block:
+                    signals_found.add("TR-SEM-02")
+                    findings.append(self._create_positive_finding("TR-SEM-02", rel_path))
+                if "sameAs" in schema_block:
+                    signals_found.add("TR-SEM-03")
+                    findings.append(self._create_positive_finding("TR-SEM-03", rel_path))
 
     def _check_standard_files(
         self,
@@ -433,7 +575,6 @@ class CodebaseScanner:
         """Generates recommendations for critical and high severity missing signals."""
         for rule_id, rule_info in TRUST_RULES.items():
             if rule_id not in signals_found:
-                # Add opportunity finding for missing signal
                 findings.append(
                     TrustFinding(
                         rule_id=f"{rule_id}-MISSING",
@@ -484,10 +625,18 @@ class CodebaseScanner:
             if rule_id in signals_found:
                 category_earned[cat] += rule["points"]
 
+        # Resolve archetype weights
+        archetype_key = TrustArchetype.GENERAL
+        for arch in TrustArchetype:
+            if arch.value == self.archetype:
+                archetype_key = arch
+                break
+        weights = ARCHETYPE_WEIGHTS.get(archetype_key, CATEGORY_WEIGHTS)
+
         # Calculate percentages per category
         category_scores: Dict[str, float] = {}
         weighted_sum = 0.0
-        for cat, weight in CATEGORY_WEIGHTS.items():
+        for cat, weight in weights.items():
             max_pts = category_max[cat]
             earned = category_earned[cat]
             pct = (earned / max_pts * 100.0) if max_pts > 0 else 0.0
@@ -523,6 +672,7 @@ class CodebaseScanner:
             total_anti_patterns=anti_pattern_count,
             grade=grade,
             covenant_status=covenant,
+            archetype=self.archetype,
         )
 
     @staticmethod

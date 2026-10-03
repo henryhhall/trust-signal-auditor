@@ -1,0 +1,4 @@
+# Trust Signal Auditor ignore rules
+# Exclude documentation references that contain educational anti-pattern code examples
+references/
+tests/

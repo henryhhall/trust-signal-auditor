@@ -91,29 +91,27 @@ The skill is fully self-contained and bundles its own audit engine in `trust_eng
 Run the bundled CLI scanner on the project directory:
 
 ```bash
-# From within the skill directory:
+# Basic audit:
 python scripts/scan_trust.py --path .
 
-# When installed globally ($HOME/.gemini/config/skills/trust-signal-auditor):
-# PowerShell:
-python "$HOME\.gemini\config\skills\trust-signal-auditor\scripts\scan_trust.py" --path .
-# Bash:
-python "$HOME/.gemini/config/skills/trust-signal-auditor/scripts/scan_trust.py" --path .
+# With tailored business archetype (saas, ecommerce, agency, content, opensource):
+python scripts/scan_trust.py --path . --archetype saas
 
-# When installed in workspace (.agents/skills/trust-signal-auditor):
-python .agents/skills/trust-signal-auditor/scripts/scan_trust.py --path .
-```
+# Automated remediation (generates missing security.txt, llms.txt, _headers):
+python scripts/scan_trust.py --path . --fix
 
-To export findings directly to a Markdown report:
-```bash
-python scripts/scan_trust.py --path . --output trust_audit_report.md
+# Export reports in multiple formats (Markdown, HTML dashboard, SARIF, SVG badge):
+python scripts/scan_trust.py --path . --output audit.md --html audit.html --sarif audit.sarif --badge badge.svg
+
+# CI/CD Quality Gate (fail build if trust score < 80 or if dark patterns exist):
+python scripts/scan_trust.py --path . --fail-under 80 --no-dark-patterns
 ```
 
 #### Option B: Live URL Audit
-Audit a live website endpoint for HTTPS, response headers, and DOM trust signals:
+Audit a live website endpoint for HTTPS enforcement, TLS certificate validity, response headers, legal links, and DOM trust signals:
 
 ```bash
-python scripts/scan_trust.py --url https://example.com --output url_trust_audit.md
+python scripts/scan_trust.py --url https://example.com --archetype ecommerce --html live_audit.html
 ```
 
 ---
@@ -132,6 +130,14 @@ When reviewing code, immediately highlight and penalize the following deceptive 
   * *Remediation*: Ensure all optional charges default to unchecked and require affirmative opt-in.
 * **[AP-FOR-01] Roach Motel / Obstructed Cancellation**: Forcing users to call by phone or jump through hoops to cancel while checkout is instant.
   * *Remediation*: Comply with FTC Click-to-Cancel standards (cancellation must be as simple as signup).
+* **[AP-SHA-01] Confirmshaming / Manipulative Opt-Out Copy**: Language that guilts or shames users on dismiss buttons ("No thanks, I hate saving money").
+  * *Remediation*: Replace with neutral dismissal labels ("No thanks", "Skip", "Close").
+* **[AP-STK-01] Fabricated Scarcity / Deceptive Low-Stock Alerts**: Hardcoded low-stock warnings ("Only 2 left!") lacking real inventory integration.
+  * *Remediation*: Remove hardcoded counters; bind stock alerts strictly to live inventory databases.
+* **[AP-DRP-01] Drip Pricing / Concealed Mandatory Fees**: Concealing mandatory handling, resort, or service fees until final checkout step.
+  * *Remediation*: State all mandatory fees and estimated taxes transparently upfront.
+* **[AP-CKW-01] Asymmetric Cookie Consent (Dark Cookie Walls)**: Hiding or obscuring the "Reject" button while "Accept All" is high-contrast.
+  * *Remediation*: Provide symmetrical, equally accessible "Accept" and "Reject" actions on the primary consent modal.
 
 ---
 

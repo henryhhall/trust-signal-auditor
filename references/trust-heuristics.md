@@ -21,10 +21,12 @@ Demonstrates respect for consumer rights and statutory regulations.
 - **Refund & Cancellation Policy**: Stated timelines, conditions, and step-by-step return procedures with zero hidden clauses.
 - **Cookie Consent Banner**: Honest cookie notification allowing granular opt-in prior to activating tracking pixels.
 - **RFC 9116 `security.txt`**: Standardized vulnerability disclosure policy at `/.well-known/security.txt`.
+- **Active Legal Link Resolution**: Legal links resolve with HTTP 200 rather than placeholder `#` or 404 errors.
 
 ### 3. Security & Technical Integrity (Weight: 18%)
 Technical defense-in-depth visible to browsers and users.
 - **HTTPS Enforcement**: TLS 1.3 encryption, automatic HTTP-to-HTTPS 301 redirects, and zero mixed-content warnings.
+- **Valid Production TLS Certificate**: Valid accredited CA certificate with >14 days remaining before expiration.
 - **Modern Security Headers**:
   - `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`
   - `Content-Security-Policy: default-src 'self' ...`
@@ -57,3 +59,19 @@ Accessible channels indicating human responsiveness.
 Grounding knowledge graph entities for search engines and AI agents.
 - **Schema.org JSON-LD**: `Organization`, `LocalBusiness`, `PostalAddress`, `ContactPoint`, and `sameAs`.
 - **Crawler Directives**: Clean `robots.txt` and informational `llms.txt`.
+
+---
+
+## 🏛️ Business Archetype Weighting Matrix
+
+Credibility priorities shift across different business models. The auditor adjusts category weights dynamically via `--archetype`:
+
+| Category | General | SaaS | E-Commerce | Agency | Content | Open Source |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Security & Technical** | 18% | **24%** | 20% | 10% | 15% | **25%** |
+| **Legal & Compliance** | 18% | 20% | 18% | 14% | 20% | **25%** |
+| **Identity & Legitimacy** | 18% | 6% | 6% | **25%** | **25%** | 15% |
+| **Verifiable Social Proof**| 16% | 16% | 20% | **25%** | 12% | 10% |
+| **Commercial Transparency**| 12% | 10% | **22%** | 5% | 5% | 0% |
+| **Support & Contact** | 10% | 16% | 10% | 16% | 5% | 5% |
+| **Machine & Semantic Data**| 8% | 8% | 4% | 5% | 18% | 20% |

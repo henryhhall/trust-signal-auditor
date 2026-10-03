@@ -5,10 +5,11 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT)
 [![White-Hat Covenant](https://img.shields.io/badge/White--Hat-Strict-brightgreen.svg?style=flat-square)](#-the-white-hat-covenant)
 [![Zero Deception](https://img.shields.io/badge/Dark%20Patterns-Zero%20Tolerance-red.svg?style=flat-square)](#-deceptive-anti-patterns-detected)
+[![Tests Passing](https://img.shields.io/badge/Tests-27%20Passed-brightgreen.svg?style=flat-square)](#7-running-the-automated-test-suite)
 
-An enterprise-grade **Antigravity Skill** and standalone **Trust & Credibility Scanner** designed for autonomous AI agents, growth architects, and full-stack developers.
+An enterprise-grade **Antigravity Skill** and standalone **Trust & Credibility Scanner** designed for autonomous AI agents, growth architects, security engineers, and full-stack developers.
 
-**Trust Signal & Credibility Auditor** evaluates websites and codebases for genuine, white-hat trust vectors that build enduring customer confidence, maximize legitimate conversion rates, and ground AI search engines (GEO / E-E-A-T)—while detecting and penalizing deceptive dark patterns (fake countdown timers, unverified reviews, fabricated purchase toasts, and roach-motel cancellations).
+**Trust Signal & Credibility Auditor** evaluates websites and codebases for genuine, white-hat trust vectors that build enduring customer confidence, maximize legitimate conversion rates, and ground AI search engines (GEO / E-E-A-T)—while aggressively detecting and penalizing deceptive dark patterns (fake countdown timers, unverified star ratings, fabricated purchase toasts, confirmshaming, drip pricing, and roach-motel cancellations).
 
 ---
 
@@ -18,16 +19,22 @@ An enterprise-grade **Antigravity Skill** and standalone **Trust & Credibility S
 - [Key Features](#-key-features)
 - [Repository Structure](#-repository-structure)
 - [Installation & Setup](#-installation--setup)
+  - [Prerequisites](#prerequisites)
   - [Option A: Global Antigravity Skill (Recommended)](#option-a-global-antigravity-skill-recommended)
   - [Option B: Workspace-Level Skill](#option-b-workspace-level-skill)
   - [Option C: Standalone CLI Tool (No Agent Required)](#option-c-standalone-cli-tool-no-agent-required)
+- [Showcase Demonstration (`main.py`)](#-showcase-demonstration-mainpy)
 - [How to Use with Antigravity](#-how-to-use-with-antigravity)
 - [CLI Scanner (`scripts/scan_trust.py`)](#-cli-scanner-scriptsscan_trustpy)
-  - [Local Codebase Scan](#1-local-codebase-scan)
-  - [Live URL Scan](#2-live-url-scan)
-  - [Exporting Reports (Markdown & JSON)](#3-exporting-reports-markdown--json)
+  - [1. Local Codebase Scan](#1-local-codebase-scan)
+  - [2. Live URL Scan](#2-live-url-scan)
+  - [3. Business Model Archetypes (`--archetype`)](#3-business-model-archetypes---archetype)
+  - [4. Automated Code Remediation (`--fix`)](#4-automated-code-remediation---fix)
+  - [5. Multi-Format Exports (Markdown, HTML, SARIF & SVG Badge)](#5-multi-format-exports-markdown-html-sarif--svg-badge)
+  - [6. CI/CD Quality Gates (`--fail-under`, `--no-dark-patterns`)](#6-cicd-quality-gates---fail-under---no-dark-patterns)
+  - [7. Running the Automated Test Suite](#7-running-the-automated-test-suite)
   - [Sample Terminal Output](#sample-terminal-output)
-- [The 7 Pillars of White-Hat Trust](#-the-7-pillars-of-white-hat-trust)
+- [The 7 Pillars of White-Hat Trust & Archetype Weighting](#-the-7-pillars-of-white-hat-trust--archetype-weighting)
 - [Deceptive Anti-Patterns Detected](#-deceptive-anti-patterns-detected)
 - [Reference Guides & Templates](#-reference-guides--templates)
 - [Actionable Quick-Start Snippets](#-actionable-quick-start-snippets)
@@ -41,11 +48,11 @@ An enterprise-grade **Antigravity Skill** and standalone **Trust & Credibility S
 
 ## 🤝 The White-Hat Covenant
 
-Trust cannot be faked, manufactured, or simulated. In contrast to temporary black-hat tricks that cause high chargeback rates and invite regulatory enforcement (FTC Act Section 5, EU Unfair Commercial Practices Directive), genuine white-hat credibility produces compounding brand equity.
+Trust cannot be faked, manufactured, or simulated. In contrast to temporary black-hat tricks that cause high chargeback rates, destroy customer lifetime value (LTV), and invite severe regulatory enforcement (FTC Act Section 5, EU Digital Services Act, EU Unfair Commercial Practices Directive), genuine white-hat credibility produces compounding brand equity.
 
 The auditor operates under a non-negotiable standard:
 1. **Strictly White-Hat:** Credibility must be earned, transparent, and verifiable by third parties.
-2. **Zero Tolerance for Deceptive Tactics:** Immediate penalties for artificial urgency timers, unverified star ratings, fake buyer notifications, pre-checked opt-ins, and obstructed cancellations.
+2. **Zero Tolerance for Deceptive Tactics:** Immediate penalties for artificial urgency timers, unverified star ratings, fake buyer notifications, confirmshaming, drip pricing, pre-checked opt-ins, and obstructed cancellations.
 
 ---
 
@@ -53,12 +60,14 @@ The auditor operates under a non-negotiable standard:
 
 - **Autonomous Agent Orchestration (`SKILL.md`):** Equips Google Antigravity agents with rigorous heuristics to inspect templates, configs, headers, and DOM elements automatically.
 - **Dual-Mode Scanning Engine:**
-  - **Local Codebase Scanner:** Traverses templates and components (`.astro`, `.tsx`, `.jsx`, `.html`, `.vue`, `.svelte`, `.php`, `.md`) to detect addresses, legal policies, payment seals, honeypots, and Schema structured data.
-  - **Live URL Scanner:** Inspects live domains over HTTP/HTTPS for SSL/TLS enforcement, modern security headers (`HSTS`, `CSP`, `X-Frame-Options`), `/.well-known/security.txt`, live DOM elements, and crawler directives (`robots.txt`, `llms.txt`).
-- **Dark Pattern Elimination:** Identifies deceptive JavaScript countdown scripts (`sessionStorage`, `Date.now()`), randomized buyer notification toasts, and hidden recurring fees.
+  - **Local Codebase Scanner:** Multi-threaded traversal (`ThreadPoolExecutor`) across templates and components (`.astro`, `.tsx`, `.jsx`, `.html`, `.vue`, `.svelte`, `.php`, `.md`) respecting `.gitignore` and `.trustignore`. Filters out placeholder emails (`example.com`, etc.) and parses Schema.org JSON-LD via safe JSON validation.
+  - **Live URL Scanner:** Inspects live endpoints over HTTP/HTTPS with socket-level TLS/SSL certificate verification (validity, expiration, CA chain, TLS version), modern security headers (`HSTS`, `CSP`, `X-Frame-Options`, `X-Content-Type-Options`), deep legal link resolution (preventing dead 404 policies), live DOM elements, and crawler directives (`robots.txt`, `llms.txt`).
+- **Archetype-Tailored Scoring Matrix:** Six tailored business models (`general`, `saas`, `ecommerce`, `agency`, `content`, `opensource`) adjusting the 7 trust dimension weights to match domain expectations.
+- **10 Deceptive Dark Patterns Detected:** Identifies client-side countdown scripts (`sessionStorage`, `Date.now()`), randomized buyer notification toasts, confirmshaming CTAs, hardcoded stock scarcity, drip pricing surcharges, and asymmetric cookie consent walls.
+- **Automated Code Remediation Engine (`--fix`):** Automatically generates RFC 9116 `security.txt`, `robots.txt`, `llms.txt`, Cloudflare/Netlify `_headers`, and Schema.org JSON-LD scaffolds directly into target directories.
 - **0–100 Credibility Scorecard:** Evaluates 7 weighted dimensions and issues letter grades (`A+` to `F`), White-Hat compliance status, and granular category breakdowns.
-- **Multi-Format Reporting:** Renders clean, colorized, ASCII-safe terminal summaries for Windows PowerShell, rich GitHub-Flavored Markdown reports, and structured JSON for CI/CD pipelines.
-- **Production-Ready Remediation:** Supplies drop-in Schema.org JSON-LD snippets, RFC 9116 security policies, server security headers, and accessible bot defense inputs.
+- **Multi-Format Enterprise Reporting:** Renders clean ASCII-safe terminal summaries for Windows PowerShell, GitHub-Flavored Markdown reports, machine-readable JSON, standalone interactive HTML dashboards, OASIS SARIF v2.1.0 for GitHub Code Scanning, and Shields.io-compatible SVG Trust Badges.
+- **CI/CD Quality Gates:** CLI threshold enforcement via `--fail-under <score>` and `--no-dark-patterns` to block builds that fail trust criteria.
 
 ---
 
@@ -66,18 +75,29 @@ The auditor operates under a non-negotiable standard:
 
 ```text
 trust-signal-auditor/
+├── .gitignore                        # Git ignore rules for Python, cache, and test outputs
+├── main.py                           # Python showcase entry point (Windows/PowerShell ready)
 ├── SKILL.md                          # Antigravity agent definition & scoring rules
 ├── README.md                         # Repository documentation & user guide
+├── requirements.txt                  # Python package dependencies
 ├── scripts/
 │   └── scan_trust.py                 # Multi-mode CLI tool (Local codebase & Live URL)
+├── tests/                            # Comprehensive automated unit test suite (27 tests)
+│   ├── __init__.py
+│   ├── test_code_scanner.py          # Multi-threading, ignore rules, mock filter tests
+│   ├── test_dark_pattern_detector.py # 10 anti-pattern detection tests
+│   ├── test_heuristics_scoring.py    # Archetype weighting & scoring tests
+│   ├── test_remediator.py            # Automated file generation & remediation tests
+│   └── test_report_generator.py      # Markdown, HTML, SARIF, SVG badge tests
 ├── trust_engine/                     # Core Python audit engine (PEP 8 compliant)
 │   ├── __init__.py                   # Package exports
-│   ├── models.py                     # Data models (TrustFinding, TrustScore, etc.)
-│   ├── heuristics.py                 # Master catalogue of trust rules & weights
-│   ├── code_scanner.py               # Static template & codebase scanner
-│   ├── url_scanner.py                # Live URL, TLS, headers & DOM crawler
+│   ├── models.py                     # Data models (TrustFinding, TrustScore, TrustArchetype)
+│   ├── heuristics.py                 # Master catalogue of trust rules & archetype weights
+│   ├── code_scanner.py               # Static template & codebase scanner (multi-threaded)
+│   ├── url_scanner.py                # Live URL, TLS socket inspector, headers & DOM crawler
 │   ├── dark_pattern_detector.py      # Deceptive anti-pattern analysis engine
-│   └── report_generator.py           # Terminal, Markdown, and JSON report renderers
+│   ├── remediator.py                 # Automated code remediation engine
+│   └── report_generator.py           # Terminal, Markdown, JSON, HTML, SARIF, SVG renderers
 └── references/                       # Deep-dive guides and checklists
     ├── trust-heuristics.md           # The 7 vectors & mathematical weighting matrix
     ├── anti-patterns.md              # Dark UX catalogue & FTC/EU regulatory guide
@@ -92,11 +112,11 @@ trust-signal-auditor/
 ### Prerequisites
 
 - Python 3.8+
-- Python packages: `requests`, `beautifulsoup4`, `colorama`
+- Python packages: `requests`, `beautifulsoup4`, `colorama`, `pytest`, `flake8`
 
-Install dependencies:
+Install all dependencies from the root directory:
 ```bash
-pip install requests beautifulsoup4 colorama
+pip install -r requirements.txt
 ```
 
 ### Option A: Global Antigravity Skill (Recommended)
@@ -135,6 +155,22 @@ python scripts/scan_trust.py --help
 
 ---
 
+## 🎬 Showcase Demonstration (`main.py`)
+
+A clean, standalone entry point [`main.py`](file:///c:/Users/henry/.gemini/config/skills/trust-signal-auditor/main.py) is provided to showcase all primary engine capabilities without invoking external network requests. It adheres strictly to PEP 8, uses modular example functions, and is fully safe for Windows PowerShell console encoding:
+
+```bash
+python main.py
+```
+
+The showcase script sequentially demonstrates:
+1. **Dark Pattern Detection:** Identifies simulated countdown timers, confirmshaming modals, and fake scarcity alerts.
+2. **Multi-Threaded Codebase Scan:** Performs a live audit of the local skill repository and outputs category performance.
+3. **Automated Remediation Engine:** Generates drop-in RFC 9116 `security.txt`, `llms.txt`, and Cloudflare `_headers` in memory.
+4. **Multi-Format Enterprise Reporting:** Renders Markdown summaries, interactive HTML dashboards, OASIS SARIF v2.1.0 data, and SVG badges.
+
+---
+
 ## 🤖 How to Use with Antigravity
 
 When running inside Antigravity, the skill activates automatically when you ask trust, credibility, or dark pattern questions.
@@ -145,6 +181,7 @@ When running inside Antigravity, the skill activates automatically when you ask 
 - *"Audit the live URL https://example.com for HTTPS headers, legal compliance, and trust score."*
 - *"Check if our SaaS landing page complies with FTC click-to-cancel and honest pricing standards."*
 - *"Review our Astro site for Schema.org organization markup and trust badges."*
+- *"Run a trust audit with the SaaS archetype and generate an interactive HTML dashboard."*
 
 ### Slash Command
 ```text
@@ -153,10 +190,11 @@ When running inside Antigravity, the skill activates automatically when you ask 
 
 ### Typical Agent Audit Workflow
 1. **Target Discovery:** Determines whether the target is a local repository or a live URL endpoint.
-2. **Scanner Execution:** Invokes `scripts/scan_trust.py` to evaluate all 7 trust dimensions.
-3. **Anti-Pattern Inspection:** Searches for artificial urgency, unlinked testimonials, and deceptive upsells.
-4. **Score Calculation:** Computes the composite 0–100 score and assigns a letter grade (`A+` to `F`).
-5. **Remediation Plan:** Generates prioritized code fixes (Schema.org JSON-LD, RFC 9116 `security.txt`, security headers, honeypots).
+2. **Archetype Selection:** Selects the appropriate business model (`saas`, `ecommerce`, `agency`, `content`, `opensource`, or `general`).
+3. **Scanner Execution:** Invokes `scripts/scan_trust.py` to evaluate all 7 trust dimensions.
+4. **Anti-Pattern Inspection:** Searches for artificial urgency, unlinked testimonials, confirmshaming, and deceptive upsells.
+5. **Score Calculation:** Computes the composite 0–100 score and assigns a letter grade (`A+` to `F`).
+6. **Remediation Plan:** Generates prioritized code fixes (Schema.org JSON-LD, RFC 9116 `security.txt`, security headers, honeypots) or runs with `--fix`.
 
 ---
 
@@ -170,37 +208,96 @@ The scanner supports both local codebases and remote live URLs. It is 100% self-
 
 ### 1. Local Codebase Scan
 
-Scans template files (`.html`, `.jsx`, `.tsx`, `.astro`, `.vue`, `.svelte`, `.php`), markdown files, and configurations while automatically skipping build directories (`node_modules`, `.git`, `dist`, `.next`, etc.):
+Scans template files (`.html`, `.jsx`, `.tsx`, `.astro`, `.vue`, `.svelte`, `.php`), markdown files, and configurations while respecting `.gitignore` and `.trustignore`:
 
 ```bash
-# Scan a specific directory
-python scripts/scan_trust.py --path /path/to/your/project
-
-# Scan the current working directory
+# Scan current directory with default general weights
 python scripts/scan_trust.py --path .
+
+# Scan specific project directory with custom worker count
+python scripts/scan_trust.py --path /path/to/your/project --workers 8
 ```
 
 ### 2. Live URL Scan
 
-Fetches the target URL, tests TLS encryption, inspects response headers (`HSTS`, `CSP`, `X-Frame-Options`, `X-Content-Type-Options`), verifies `/.well-known/security.txt`, checks `robots.txt` and `llms.txt`, and parses DOM elements:
+Fetches the target URL, conducts socket-level TLS certificate inspection (validity, expiration, CA, version), inspects response headers (`HSTS`, `CSP`, `X-Frame-Options`), verifies active legal links without dead 404s, checks `/.well-known/security.txt`, and parses DOM elements:
 
 ```bash
-python scripts/scan_trust.py --url https://example.com
+python scripts/scan_trust.py --url https://example.com --archetype saas
 ```
 
-### 3. Exporting Reports (Markdown & JSON)
+### 3. Business Model Archetypes (`--archetype`)
 
-Generate reports for client deliverables, PR reviews, or CI/CD pipelines:
+Different business models carry different trust requirements. An open-source project does not require refund policies; an e-commerce store lives or dies by payment seals and verified reviews. Use the `--archetype` flag to apply domain-tailored weighting:
+
+```bash
+# Available archetypes: general, saas, ecommerce, agency, content, opensource
+python scripts/scan_trust.py --path . --archetype ecommerce
+python scripts/scan_trust.py --url https://my-saas-app.com --archetype saas
+python scripts/scan_trust.py --path /path/to/oss-repo --archetype opensource
+```
+
+### 4. Automated Code Remediation (`--fix`)
+
+Generate missing foundational trust files automatically into your project's root and public directories:
+
+```bash
+python scripts/scan_trust.py --path . --fix
+```
+
+When `--fix` is passed, the auditor inspects missing critical trust assets and scaffolds:
+- `public/.well-known/security.txt`: RFC 9116 vulnerability disclosure policy
+- `public/robots.txt`: Modern crawler directives referencing sitemaps and llms.txt
+- `public/llms.txt`: Curated markdown summary for AI search models (GEO)
+- `public/_headers`: Production-ready security headers (`HSTS`, `CSP`, `X-Frame-Options`)
+
+### 5. Multi-Format Exports (Markdown, HTML, SARIF & SVG Badge)
+
+Generate reports for client deliverables, PR reviews, CI/CD pipelines, or GitHub Security Scanning:
 
 ```bash
 # Export GitHub-Flavored Markdown report
 python scripts/scan_trust.py --path . --output trust_audit_report.md
 
+# Export standalone interactive HTML dashboard
+python scripts/scan_trust.py --path . --html trust_audit_dashboard.html
+
+# Export OASIS SARIF v2.1.0 for GitHub Code Scanning / IDE alerts
+python scripts/scan_trust.py --path . --sarif trust_audit.sarif
+
+# Export Shields.io-compatible SVG Trust Badge
+python scripts/scan_trust.py --path . --badge trust_badge.svg
+
 # Export machine-readable JSON data
 python scripts/scan_trust.py --path . --json trust_audit_report.json
+```
 
-# Audit a live URL and export both formats
-python scripts/scan_trust.py --url https://example.com -o report.md --json report.json
+### 6. CI/CD Quality Gates (`--fail-under`, `--no-dark-patterns`)
+
+Integrate automated trust verification into your GitHub Actions, GitLab CI, or deployment pipelines:
+
+```bash
+# Fail build with exit code 1 if trust score drops below threshold (e.g. 80.0)
+python scripts/scan_trust.py --path . --fail-under 80.0
+
+# Fail build immediately if any deceptive dark patterns are detected
+python scripts/scan_trust.py --path . --no-dark-patterns
+
+# Combine both gates for strict release enforcement
+python scripts/scan_trust.py --path . --fail-under 85.0 --no-dark-patterns
+```
+
+### 7. Running the Automated Test Suite
+
+The test suite covers all 10 anti-pattern detectors, multi-threaded codebase scanning, mock filtering, archetype scoring, automated remediation, and multi-format report generators:
+
+```bash
+python -m pytest tests/
+```
+
+To run lint checks:
+```bash
+flake8 --max-line-length=120
 ```
 
 ### Sample Terminal Output
@@ -210,23 +307,24 @@ python scripts/scan_trust.py --url https://example.com -o report.md --json repor
   ANTIGRAVITY WHITE-HAT TRUST & CREDIBILITY AUDIT REPORT
 ======================================================================
 Target:       my-saas-platform (CODEBASE)
-Timestamp:    2026-09-27T21:53:31.044683+00:00
+Timestamp:    2026-10-03T14:30:00+00:00
+Archetype:    saas
 White-Hat:    100% White-Hat Compliant (Zero Deceptive Patterns)
 ----------------------------------------------------------------------
-Score:        84.5/100.0 [=========================-----] (Grade: A)
-Signals:      19 Verified | Missing: 5 Recommended | Anti-Patterns: 0 Penalties
+Score:        86.4/100.0 [=========================-----] (Grade: A)
+Signals:      20 Verified | Missing: 4 Recommended | Anti-Patterns: 0 Penalties
 ----------------------------------------------------------------------
 
 CATEGORY PERFORMANCE:
   * Identity & Legitimacy          [#########.]  90.0%
   * Legal & Compliance             [##########] 100.0%
-  * Security & Technical           [########..]  80.0%
+  * Security & Technical           [########..]  85.0%
   * Verifiable Social Proof        [#######...]  75.0%
   * Commercial Transparency        [########..]  85.0%
   * Support & Contactability       [#########.]  90.0%
-  * Machine & Structured Data      [#######...]  72.0%
+  * Machine & Structured Data      [#######...]  75.0%
 
-[+] TOP VERIFIED TRUST STRENGTHS (19):
+[+] TOP VERIFIED TRUST STRENGTHS (20):
   [OK] Verified: Physical Business Address Present (src/components/Footer.astro)
   [OK] Verified: Legal Entity Registration & Tax Identification (src/pages/legal.astro)
   [OK] Verified: Dedicated Privacy Policy Available (src/pages/privacy.astro)
@@ -246,34 +344,38 @@ CATEGORY PERFORMANCE:
 
 ---
 
-## 🏛️ The 7 Pillars of White-Hat Trust
+## 🏛️ The 7 Pillars of White-Hat Trust & Archetype Weighting
 
-The composite Trust Score is calculated using 7 weighted categories:
+The composite Trust Score is calculated using 7 core dimensions. Depending on the `--archetype` selected, the scoring engine recalibrates the relative weights:
 
-| Pillar | Weight | Key Verification Checkpoints |
-| :--- | :---: | :--- |
-| **1. Identity & Legitimacy** | **18%** | Physical street address, company registration / VAT / EIN, domain-matched corporate email, executive leadership profiles with LinkedIn links, editorial author credentials. |
-| **2. Legal & Compliance** | **18%** | Dedicated Privacy Policy (GDPR/CCPA compliant), Terms of Service, plain-English Refund & Cancellation Policy, granular cookie consent, RFC 9116 `security.txt`. |
-| **3. Security & Integrity** | **18%** | Enforced HTTPS with 301 redirects, modern HTTP security headers (`HSTS`, `CSP`, `X-Content-Type-Options`, `X-Frame-Options`), recognized payment gateway badges (Stripe, PayPal, PCI-DSS), bot honeypots / Turnstile. |
-| **4. Verifiable Social Proof** | **16%** | 3rd-party review platform widgets (Trustpilot, Google Business, G2, Capterra) linking to external profiles, attributed case studies with named clients, accredited certification seals (SOC 2, ISO 27001). |
-| **5. Commercial Transparency** | **12%** | Explicit pricing tables stating currency and billing intervals, plain-English money-back guarantees, zero pre-checked checkout add-ons, transparent renewal terms. |
-| **6. Support & Contactability** | **10%** | Multi-channel direct contact (phone, corporate email, live chat), published support turnaround SLAs (e.g. "Replies within 2 hours"), searchable pre-sale FAQ. |
-| **7. Machine & Structured Data** | **8%** | Schema.org JSON-LD (`Organization`, `LocalBusiness`, `PostalAddress`, `ContactPoint`), clean `robots.txt`, and modern `llms.txt` for AI agent grounding. |
+| Pillar | General | SaaS | E-Commerce | Agency | Content | Open-Source | Key Verification Checkpoints |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **1. Identity & Legitimacy** | **18%** | 15% | 15% | 25% | 15% | 15% | Street address, business registry/tax ID, domain corporate email, executive leadership team. |
+| **2. Legal & Compliance** | **18%** | 20% | 20% | 15% | 15% | 10% | Privacy policy, Terms of Service, refund/cancellation terms, cookie consent, TLS certificate. |
+| **3. Security & Integrity** | **18%** | 20% | 20% | 10% | 10% | 25% | HTTPS enforcement, valid TLS cert, security headers (`HSTS`, `CSP`), RFC 9116 `security.txt`, honeypots. |
+| **4. Verifiable Social Proof** | **16%** | 15% | 15% | 20% | 15% | 15% | 3rd-party review links (Trustpilot, G2), case studies, security certifications (SOC 2, ISO 27001). |
+| **5. Commercial Transparency** | **12%** | 15% | 18% | 10% | 10% | 5% | Transparent pricing tables, money-back guarantees, zero pre-checked add-ons, self-serve cancellation. |
+| **6. Support & Contactability** | **10%** | 10% | 7% | 12% | 15% | 10% | Multi-channel support (phone, email, live chat), response SLAs, searchable FAQ. |
+| **7. Machine & Structured Data** | **8%** | 5% | 5% | 8% | 20% | 20% | Schema.org JSON-LD (`Organization`, `Product`, `FAQPage`), clean `robots.txt`, and modern `llms.txt`. |
 
 ---
 
 ## 🚫 Deceptive Anti-Patterns Detected
 
-The scanner automatically flags and penalizes predatory UX tactics:
+The scanner automatically flags and heavily penalizes predatory UX tactics across 10 critical anti-pattern vectors:
 
 | ID | Anti-Pattern | Description | Penalty | White-Hat Remediation |
 | :---: | :--- | :--- | :---: | :--- |
-| **`AP-URG-01`** | **Deceptive Urgency** | Countdown timers that restart on reload or calculate deadlines dynamically via client JavaScript. | `-15 pts` | Use static, server-enforced promotion cutoffs with explicit dates (*"Offer ends Friday, Nov 14 at 11:59 PM EST"*). |
+| **`AP-URG-01`** | **Deceptive Urgency** | Countdown timers restarting on reload or calculated dynamically via client JavaScript. | `-15 pts` | Use static, server-enforced promotion cutoffs with explicit dates (*"Offer ends Nov 14 at 11:59 PM EST"*). |
 | **`AP-REV-01`** | **Fabricated Testimonials** | Static 5-star rating blocks with generic names, stock headshots, or fake `AggregateRating` schema. | `-20 pts` | Embed official 3rd-party widgets (Google, Trustpilot, G2) linking directly to live customer reviews. |
 | **`AP-POP-01`** | **Fake Buyer Toasts** | Floating client-side notifications cycling simulated purchases (*"Sarah from Dallas just bought..."*). | `-15 pts` | Remove notification scripts. Display verified aggregate metrics (*"Trusted by 1,200+ organizations"*). |
 | **`AP-SUB-01`** | **Negative Option Billing** | Pre-checked checkboxes for warranty add-ons, extra fees, or recurring membership renewals. | `-18 pts` | All optional charges and recurring terms must require affirmative, explicit opt-in (unchecked by default). |
-| **`AP-FOR-01`** | **Roach Motel / Forced Phone Cancellation** | Seamless 30-second online signup, but cancellation requires phone calls during limited hours. | `-20 pts` | Follow FTC Click-to-Cancel rules: cancellation must be as simple and self-serve as signup. |
+| **`AP-FOR-01`** | **Roach Motel / Obstructed Cancellation** | Seamless 30-second online signup, but cancellation requires phone calls during limited hours. | `-20 pts` | Follow FTC Click-to-Cancel rules: cancellation must be as simple and self-serve as signup. |
 | **`AP-GHO-01`** | **Ghost Entity Anonymity** | Accepting payments with zero physical location, no legal business entity, and only a free webmail form. | `-25 pts` | Disclose physical corporate address, registered agent jurisdiction, company registration ID, and domain email. |
+| **`AP-SHA-01`** | **Confirmshaming** | Manipulative decline CTA copy intended to induce guilt (*"No thanks, I hate saving money"*). | `-10 pts` | Provide neutral, objective opt-out language (*"No thanks"*, *"Skip for now"*). |
+| **`AP-STK-01`** | **Fake Scarcity / Artificial Stock** | Hardcoded client-side alerts claiming artificial stock limits (*"Only 2 items left at this price!"*). | `-12 pts` | Only display inventory notices if tied to live, real-time database stock levels. |
+| **`AP-DRP-01`** | **Drip Pricing / Hidden Surcharges** | Concealing mandatory processing, handling, or administrative fees until the final checkout step. | `-15 pts` | Include all mandatory fees in the headline advertised price upfront. |
+| **`AP-CKW-01`** | **Dark Cookie Wall / Asymmetric Consent** | Cookie banners with prominent "Accept All" buttons but missing, hidden, or buried "Reject" options. | `-12 pts` | Provide equal-prominence "Accept" and "Reject All" buttons on the first tier of the consent notice. |
 
 ---
 
@@ -328,7 +430,7 @@ Place inside the `<head>` of your root layout:
 
 ### 2. RFC 9116 `security.txt`
 
-Save as `public/.well-known/security.txt`:
+Save as `public/.well-known/security.txt` (or generate automatically via `--fix`):
 
 ```text
 Contact: mailto:security@example.com

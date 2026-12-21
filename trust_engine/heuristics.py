@@ -1,14 +1,16 @@
 """Heuristic definitions, rule scoring matrices, and trust benchmarks.
 
-This module houses the master catalogue of white-hat trust rules and deceptive
-anti-patterns evaluated during website and codebase audits. All code strictly
-follows PEP 8 guidelines.
+This module houses the master catalogue of white-hat trust rules, deceptive
+anti-patterns, rule execution scopes, and archetype weighting matrices used
+during website and codebase audits. All code strictly follows PEP 8 guidelines.
 """
 
 from typing import Any, Dict
+
 from trust_engine.models import (
     FindingSeverity,
     FindingType,
+    RuleScope,
     TrustArchetype,
     TrustCategory,
 )
@@ -24,7 +26,7 @@ CATEGORY_WEIGHTS: Dict[TrustCategory, float] = {
     TrustCategory.SEMANTIC: 0.08,
 }
 
-# Archetype-tailored category weight profiles
+# Archetype-tailored category weight profiles (each sums strictly to 1.0)
 ARCHETYPE_WEIGHTS: Dict[TrustArchetype, Dict[TrustCategory, float]] = {
     TrustArchetype.GENERAL: CATEGORY_WEIGHTS,
     TrustArchetype.SAAS: {
@@ -72,6 +74,33 @@ ARCHETYPE_WEIGHTS: Dict[TrustArchetype, Dict[TrustCategory, float]] = {
         TrustCategory.SUPPORT: 0.05,
         TrustCategory.COMMERCIAL: 0.00,
     },
+    TrustArchetype.LOCAL_SERVICE: {
+        TrustCategory.IDENTITY: 0.26,
+        TrustCategory.SOCIAL_PROOF: 0.22,
+        TrustCategory.SUPPORT: 0.18,
+        TrustCategory.LEGAL: 0.12,
+        TrustCategory.SECURITY: 0.10,
+        TrustCategory.SEMANTIC: 0.08,
+        TrustCategory.COMMERCIAL: 0.04,
+    },
+    TrustArchetype.FINANCE_INSURANCE: {
+        TrustCategory.LEGAL: 0.24,
+        TrustCategory.SECURITY: 0.24,
+        TrustCategory.IDENTITY: 0.20,
+        TrustCategory.SOCIAL_PROOF: 0.12,
+        TrustCategory.SUPPORT: 0.10,
+        TrustCategory.COMMERCIAL: 0.06,
+        TrustCategory.SEMANTIC: 0.04,
+    },
+    TrustArchetype.HEALTHCARE: {
+        TrustCategory.LEGAL: 0.26,
+        TrustCategory.SECURITY: 0.24,
+        TrustCategory.IDENTITY: 0.22,
+        TrustCategory.SUPPORT: 0.12,
+        TrustCategory.SOCIAL_PROOF: 0.08,
+        TrustCategory.SEMANTIC: 0.06,
+        TrustCategory.COMMERCIAL: 0.02,
+    },
 }
 
 # Master catalogue of white-hat trust rules
@@ -84,6 +113,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.IDENTITY,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.HIGH,
+        "scope": RuleScope.BOTH,
         "points": 25.0,
         "description": (
             "Clear physical street address displayed in the footer or contact "
@@ -101,14 +131,15 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.IDENTITY,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.MEDIUM,
+        "scope": RuleScope.BOTH,
         "points": 20.0,
         "description": (
-            "Displaying an official company registration number, VAT ID, or "
-            "EIN anchors brand legitimacy and builds commercial credibility."
+            "Displaying an official company registration number, VAT ID, EIN, "
+            "or state professional license anchors brand legitimacy."
         ),
         "recommendation": (
-            "Add registered corporate details (e.g., 'Company No. XXXXXXXX' or "
-            "'EIN / VAT ID') to the footer or Legal notice page."
+            "Add registered corporate details (e.g., 'Company No. XXXXXXXX', "
+            "'EIN / VAT ID', or state license number) to the footer or Legal notice page."
         ),
     },
     "TR-ID-03": {
@@ -116,6 +147,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.IDENTITY,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.MEDIUM,
+        "scope": RuleScope.BOTH,
         "points": 20.0,
         "description": (
             "Using a domain-matched corporate email (e.g. contact@yourdomain.com) "
@@ -132,6 +164,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.IDENTITY,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.HIGH,
+        "scope": RuleScope.BOTH,
         "points": 20.0,
         "description": (
             "An About page showcasing real executives and team members with "
@@ -147,6 +180,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.IDENTITY,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.LOW,
+        "scope": RuleScope.BOTH,
         "points": 15.0,
         "description": (
             "Clear author bylines, expert credentials, publication dates, and "
@@ -157,7 +191,22 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
             "articles, guides, and documentation."
         ),
     },
-
+    "TR-ID-06": {
+        "title": "DNS Email Authentication (SPF & DMARC)",
+        "category": TrustCategory.IDENTITY,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.HIGH,
+        "scope": RuleScope.LIVE_URL,
+        "points": 15.0,
+        "description": (
+            "Publishing SPF and DMARC DNS TXT records prevents phishing actors "
+            "from spoofing the organization's official domain in customer emails."
+        ),
+        "recommendation": (
+            "Publish a valid SPF record (v=spf1 ...) and a DMARC record at "
+            "_dmarc.yourdomain.com enforcing p=quarantine or p=reject."
+        ),
+    },
     # -------------------------------------------------------------------------
     # 2. Legal & Compliance
     # -------------------------------------------------------------------------
@@ -166,6 +215,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.LEGAL,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.CRITICAL,
+        "scope": RuleScope.BOTH,
         "points": 25.0,
         "description": (
             "A comprehensive privacy policy disclosing data collection, cookie "
@@ -182,6 +232,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.LEGAL,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.HIGH,
+        "scope": RuleScope.BOTH,
         "points": 25.0,
         "description": (
             "Clear Terms of Service establish mutual contractual expectations, "
@@ -197,6 +248,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.LEGAL,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.HIGH,
+        "scope": RuleScope.BOTH,
         "points": 25.0,
         "description": (
             "Disclosing refund terms, cancellation steps, and timelines in plain "
@@ -212,6 +264,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.LEGAL,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.MEDIUM,
+        "scope": RuleScope.BOTH,
         "points": 15.0,
         "description": (
             "Informing users about tracking cookies with an honest consent "
@@ -227,14 +280,15 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.LEGAL,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.LOW,
+        "scope": RuleScope.BOTH,
         "points": 10.0,
         "description": (
-            "Hosting a RFC 9116 compliant security.txt file signals that the "
-            "organization welcomes responsible vulnerability reports."
+            "Hosting an unexpired RFC 9116 compliant security.txt (or SECURITY.md) "
+            "signals that the organization welcomes responsible vulnerability reports."
         ),
         "recommendation": (
             "Publish a /.well-known/security.txt file declaring contact info, "
-            "PGP keys, and your vulnerability disclosure policy."
+            "a future Expires timestamp, and your vulnerability disclosure policy."
         ),
     },
     "TR-LEG-06": {
@@ -242,16 +296,16 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.LEGAL,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.HIGH,
+        "scope": RuleScope.LIVE_URL,
         "points": 20.0,
         "description": (
             "Legal policy links resolve with HTTP 200 rather than placeholder "
-            "anchors or 404 dead links."
+            "anchors or 404/500 dead links."
         ),
         "recommendation": (
             "Ensure all footer and checkout policy links point to active, published pages."
         ),
     },
-
     # -------------------------------------------------------------------------
     # 3. Security & Technical Integrity
     # -------------------------------------------------------------------------
@@ -260,6 +314,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.SECURITY,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.CRITICAL,
+        "scope": RuleScope.LIVE_URL,
         "points": 30.0,
         "description": (
             "Ensuring all connections and sub-resources use TLS encryption "
@@ -275,10 +330,11 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.SECURITY,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.HIGH,
+        "scope": RuleScope.BOTH,
         "points": 25.0,
         "description": (
             "Headers such as HSTS, Content-Security-Policy, X-Frame-Options, "
-            "and Referrer-Policy demonstrate rigorous technical engineering."
+            "X-Content-Type-Options, and Referrer-Policy demonstrate rigorous engineering."
         ),
         "recommendation": (
             "Configure Strict-Transport-Security, Content-Security-Policy, "
@@ -291,6 +347,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.SECURITY,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.HIGH,
+        "scope": RuleScope.BOTH,
         "points": 25.0,
         "description": (
             "Displaying recognizable, authentic payment provider badges (Stripe, "
@@ -306,14 +363,15 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.SECURITY,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.MEDIUM,
+        "scope": RuleScope.BOTH,
         "points": 20.0,
         "description": (
             "Protecting public forms with honeypots or privacy-preserving "
-            "Cloudflare Turnstile prevents abuse without degrading user experience."
+            "Cloudflare Turnstile / ALTCHA prevents abuse without degrading UX."
         ),
         "recommendation": (
             "Implement accessible hidden honeypots or privacy-first CAPTCHA "
-            "alternatives (like Cloudflare Turnstile) on contact and sign-up forms."
+            "alternatives (Cloudflare Turnstile or ALTCHA) on contact and sign-up forms."
         ),
     },
     "TR-SEC-05": {
@@ -321,6 +379,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.SECURITY,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.HIGH,
+        "scope": RuleScope.LIVE_URL,
         "points": 20.0,
         "description": (
             "A valid, unexpired TLS certificate from an accredited CA using "
@@ -331,7 +390,22 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
             "prior to expiration and enforce modern cipher suites."
         ),
     },
-
+    "TR-SEC-06": {
+        "title": "Zero Mixed Content & Clean HTTPS Redirects",
+        "category": TrustCategory.SECURITY,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.MEDIUM,
+        "scope": RuleScope.LIVE_URL,
+        "points": 15.0,
+        "description": (
+            "Loading zero insecure http:// subresources on HTTPS pages and "
+            "redirecting http:// traffic cleanly prevents browser warnings."
+        ),
+        "recommendation": (
+            "Upgrade all script, image, stylesheet, and iframe URLs to HTTPS "
+            "and enforce 301 HTTP-to-HTTPS redirection at the edge."
+        ),
+    },
     # -------------------------------------------------------------------------
     # 4. Verifiable Social Proof
     # -------------------------------------------------------------------------
@@ -340,11 +414,12 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.SOCIAL_PROOF,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.HIGH,
+        "scope": RuleScope.BOTH,
         "points": 35.0,
         "description": (
             "Third-party reviews from verified platforms (Google Reviews, "
-            "Trustpilot, G2, Capterra, BBB) with links to live profiles prove "
-            "genuine reputation rather than self-made claims."
+            "Trustpilot, G2, Capterra, BBB, Clutch) with links to live profiles "
+            "prove genuine reputation rather than self-made claims."
         ),
         "recommendation": (
             "Integrate official widgets or links pointing directly to your "
@@ -356,10 +431,11 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.SOCIAL_PROOF,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.HIGH,
+        "scope": RuleScope.BOTH,
         "points": 35.0,
         "description": (
             "Case studies detailing real customer results, complete with full "
-            "names, job titles, company names, and project metrics."
+            "names, job titles, company names, and measurable project metrics."
         ),
         "recommendation": (
             "Ensure every featured quote includes the person's real name, "
@@ -371,6 +447,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.SOCIAL_PROOF,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.MEDIUM,
+        "scope": RuleScope.BOTH,
         "points": 30.0,
         "description": (
             "Recognized industry compliance seals (SOC 2, ISO 27001, HIPAA, "
@@ -381,7 +458,6 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
             "verifiers or verification landing pages."
         ),
     },
-
     # -------------------------------------------------------------------------
     # 5. Commercial Transparency
     # -------------------------------------------------------------------------
@@ -390,6 +466,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.COMMERCIAL,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.HIGH,
+        "scope": RuleScope.BOTH,
         "points": 40.0,
         "description": (
             "Clear pricing structures stating currency, billing cycles "
@@ -405,9 +482,10 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.COMMERCIAL,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.HIGH,
+        "scope": RuleScope.BOTH,
         "points": 35.0,
         "description": (
-            "Prominently stating the satisfaction guarantee terms with zero "
+            "Prominently stating satisfaction guarantee terms with zero "
             "hidden escape clauses builds high consumer confidence."
         ),
         "recommendation": (
@@ -420,17 +498,17 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.COMMERCIAL,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.MEDIUM,
+        "scope": RuleScope.BOTH,
         "points": 25.0,
         "description": (
             "Never sneak optional fees, warranties, or newsletters into orders "
-            "via pre-checked form inputs."
+            "via pre-checked form inputs or concealed checkout surcharges."
         ),
         "recommendation": (
             "Ensure all transactional opt-ins and add-ons default to unchecked "
             "and require explicit affirmative user action."
         ),
     },
-
     # -------------------------------------------------------------------------
     # 6. Support & Contactability
     # -------------------------------------------------------------------------
@@ -439,6 +517,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.SUPPORT,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.HIGH,
+        "scope": RuleScope.BOTH,
         "points": 40.0,
         "description": (
             "Offering multiple reliable avenues (direct phone, email, support "
@@ -454,6 +533,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.SUPPORT,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.MEDIUM,
+        "scope": RuleScope.BOTH,
         "points": 30.0,
         "description": (
             "Setting transparent expectations on turnaround time (e.g., 'Our "
@@ -469,6 +549,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.SUPPORT,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.MEDIUM,
+        "scope": RuleScope.BOTH,
         "points": 30.0,
         "description": (
             "Addressing common objections, shipping details, and usage "
@@ -479,7 +560,6 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
             "common pre-sale and post-sale concerns."
         ),
     },
-
     # -------------------------------------------------------------------------
     # 7. Machine & Structured Data
     # -------------------------------------------------------------------------
@@ -488,10 +568,12 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.SEMANTIC,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.HIGH,
-        "points": 40.0,
+        "scope": RuleScope.BOTH,
+        "points": 35.0,
         "description": (
             "Embedding JSON-LD structured data for Organization or LocalBusiness "
-            "enables search engines and AI assistants to verify company identity."
+            "(including @graph entities and vertical subtypes) enables search "
+            "engines and AI assistants to verify company identity."
         ),
         "recommendation": (
             "Inject Schema.org JSON-LD declaring official name, legalName, "
@@ -503,7 +585,8 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.SEMANTIC,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.MEDIUM,
-        "points": 30.0,
+        "scope": RuleScope.BOTH,
+        "points": 25.0,
         "description": (
             "Structured address and contact details provide unambiguous "
             "machine-verifiable grounding."
@@ -518,6 +601,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.SEMANTIC,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.LOW,
+        "scope": RuleScope.BOTH,
         "points": 15.0,
         "description": (
             "Linking authoritative social profiles via 'sameAs' in JSON-LD "
@@ -525,7 +609,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         ),
         "recommendation": (
             "Include your official verified profiles (LinkedIn, X, GitHub, "
-            "YouTube) inside the 'sameAs' array in your schema."
+            "Wikidata, BBB) inside the 'sameAs' array in your schema."
         ),
     },
     "TR-SEM-04": {
@@ -533,6 +617,7 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "category": TrustCategory.SEMANTIC,
         "type": FindingType.STRENGTH,
         "severity": FindingSeverity.LOW,
+        "scope": RuleScope.BOTH,
         "points": 15.0,
         "description": (
             "Hosting a clean robots.txt and modern llms.txt provides transparent "
@@ -541,6 +626,22 @@ TRUST_RULES: Dict[str, Dict[str, Any]] = {
         "recommendation": (
             "Deploy a valid robots.txt and an informative llms.txt summarizing "
             "your site's mission and trusted knowledge boundaries."
+        ),
+    },
+    "TR-SEM-05": {
+        "title": "AI Transparency & Rich Semantic Grounding",
+        "category": TrustCategory.SEMANTIC,
+        "type": FindingType.STRENGTH,
+        "severity": FindingSeverity.LOW,
+        "scope": RuleScope.BOTH,
+        "points": 10.0,
+        "description": (
+            "Providing a substantive llms.txt index, linked @graph JSON-LD "
+            "entities, or explicit AI usage disclosures signals modern transparency."
+        ),
+        "recommendation": (
+            "Publish a structured llms.txt with canonical links, interconnect "
+            "Schema.org entities via @graph/@id, and disclose any AI-assisted tools."
         ),
     },
 }
@@ -557,13 +658,12 @@ ANTI_PATTERNS: Dict[str, Dict[str, Any]] = {
         "penalty_points": 20.0,
         "description": (
             "Countdown timers that reset automatically on page reload or "
-            "manipulate localStorage to simulate artificial urgency. These "
-            "erode user trust once discovered."
+            "manipulate localStorage/sessionStorage to simulate artificial urgency."
         ),
         "recommendation": (
             "Remove fake countdown scripts immediately. If running a genuine "
             "promotional deadline, tie it to a real server-side timestamp "
-            "with a static stated end date (e.g., 'Offer ends Oct 31, 11:59 PM EST')."
+            "with a static stated end date."
         ),
     },
     "AP-REV-01": {
@@ -574,13 +674,12 @@ ANTI_PATTERNS: Dict[str, Dict[str, Any]] = {
         "penalty_points": 25.0,
         "description": (
             "Hardcoded 5-star quotes using stock photo avatars, single-name "
-            "initials (e.g. 'John D.'), or Schema.org AggregateRating claiming "
-            "thousands of reviews without any verifiable 3rd-party source."
+            "initials (e.g. 'John D.'), or star graphics without verifiable "
+            "third-party review profiles."
         ),
         "recommendation": (
             "Eliminate unverified testimonials. Replace with embedded 3rd-party "
-            "widgets (Trustpilot, Google Reviews, G2) linking to actual "
-            "customer review profiles."
+            "widgets (Trustpilot, Google Reviews, G2) linking to actual profiles."
         ),
     },
     "AP-POP-01": {
@@ -623,12 +722,12 @@ ANTI_PATTERNS: Dict[str, Dict[str, Any]] = {
         "penalty_points": 15.0,
         "description": (
             "A transactional or commercial site completely lacking any "
-            "physical address, legal registration number, or real direct "
-            "contact information."
+            "physical address, legal registration number, or domain-matched "
+            "direct contact information."
         ),
         "recommendation": (
-            "Add verifiable physical address and corporate registry information "
-            "to establish basic legal accountability."
+            "Add verifiable physical address, corporate registry information, "
+            "and domain-matched direct contact details to establish accountability."
         ),
     },
     "AP-FOR-01": {
@@ -642,8 +741,8 @@ ANTI_PATTERNS: Dict[str, Dict[str, Any]] = {
             "to call during limited phone hours or submit complex forms to cancel."
         ),
         "recommendation": (
-            "Follow the FTC 'Click-to-Cancel' standard: cancelling a service "
-            "must be as simple and frictionless as signing up."
+            "Follow Click-to-Cancel standards: cancelling a service must be "
+            "as simple and frictionless as signing up."
         ),
     },
     "AP-SHA-01": {
@@ -654,7 +753,7 @@ ANTI_PATTERNS: Dict[str, Dict[str, Any]] = {
         "penalty_points": 15.0,
         "description": (
             "Manipulative copy on opt-out buttons designed to shame or guilt "
-            "the user (e.g., 'No thanks, I hate saving money', 'No, I prefer paying full price')."
+            "the user (e.g., 'No thanks, I hate saving money')."
         ),
         "recommendation": (
             "Use neutral, respectful dismissal language on all dialogs and popups "
@@ -700,11 +799,74 @@ ANTI_PATTERNS: Dict[str, Dict[str, Any]] = {
         "description": (
             "Cookie banners where 'Accept All' is high-contrast and prominent, "
             "while 'Reject All' is omitted, buried in nested sub-menus, or "
-            "rendered in low-contrast invisible styling."
+            "rendered in hidden/invisible styling."
         ),
         "recommendation": (
             "Provide symmetrical, equally visible 'Accept' and 'Reject' actions "
             "on the primary tier of cookie consent dialogs."
+        ),
+    },
+    "AP-VWR-01": {
+        "title": "Fabricated Live Viewer / Activity Counter",
+        "category": TrustCategory.SOCIAL_PROOF,
+        "type": FindingType.ANTI_PATTERN,
+        "severity": FindingSeverity.CRITICAL,
+        "penalty_points": 20.0,
+        "description": (
+            "Simulated live visitor counters ('37 people are viewing this right now!') "
+            "generated via client-side Math.random() or hardcoded intervals."
+        ),
+        "recommendation": (
+            "Remove synthetic viewer counters. Display only server-verified "
+            "telemetry or omit live viewer widgets completely."
+        ),
+    },
+    "AP-SEAL-01": {
+        "title": "Unverified / Self-Hosted Security Trust Seal",
+        "category": TrustCategory.SECURITY,
+        "type": FindingType.ANTI_PATTERN,
+        "severity": FindingSeverity.HIGH,
+        "penalty_points": 15.0,
+        "description": (
+            "Displaying static self-hosted third-party security seal images "
+            "(e.g., Norton Secured, McAfee Secure, BBB Accredited) without a "
+            "clickable link to an accredited external verifier."
+        ),
+        "recommendation": (
+            "Wrap accredited certification badges in direct hyperlinks to live "
+            "external verification pages, or remove unverified badge graphics."
+        ),
+    },
+    "AP-SCH-01": {
+        "title": "Unbacked Schema.org AggregateRating Markup",
+        "category": TrustCategory.SOCIAL_PROOF,
+        "type": FindingType.ANTI_PATTERN,
+        "severity": FindingSeverity.HIGH,
+        "penalty_points": 15.0,
+        "description": (
+            "Injecting Schema.org AggregateRating JSON-LD claiming star ratings "
+            "without visible on-page reviews or a verifiable third-party review "
+            "source violates Google Rich Results policies."
+        ),
+        "recommendation": (
+            "Pair AggregateRating structured data with genuine, visible reviews "
+            "and verifiable third-party review profiles."
+        ),
+    },
+    "AP-TRK-01": {
+        "title": "Trick-Question / Double-Negative Consent Copy",
+        "category": TrustCategory.COMMERCIAL,
+        "type": FindingType.ANTI_PATTERN,
+        "severity": FindingSeverity.HIGH,
+        "penalty_points": 15.0,
+        "description": (
+            "Confusing double-negative checkbox copy (e.g. 'Uncheck this box if "
+            "you do not wish to stop receiving promotional offers') designed to "
+            "trick users into unintended opt-ins."
+        ),
+        "recommendation": (
+            "Write clear, affirmative opt-in labels in plain English "
+            "(e.g. 'Send me product updates by email')."
         ),
     },
 }

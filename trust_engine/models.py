@@ -30,6 +30,17 @@ class TrustArchetype(str, Enum):
     AGENCY = "agency"
     CONTENT = "content"
     OPEN_SOURCE = "opensource"
+    LOCAL_SERVICE = "local_service"
+    FINANCE_INSURANCE = "finance_insurance"
+    HEALTHCARE = "healthcare"
+
+
+class RuleScope(str, Enum):
+    """Execution scope indicating where a heuristic rule can be evaluated."""
+
+    BOTH = "both"
+    CODEBASE = "codebase"
+    LIVE_URL = "live_url"
 
 
 class FindingType(str, Enum):
@@ -64,7 +75,7 @@ class TrustFinding:
         description: In-depth explanation of why this matters for user trust.
         recommendation: Concrete, white-hat remediation guidance.
         impact_points: Score adjustment (positive for strengths, negative for deficits).
-        file_path: Relative or absolute path to the file (for static code scans).
+        file_path: Relative or absolute path to the file (for static code scans) or URL.
         line_number: Source code line number where the finding occurred.
         snippet: Relevant code snippet or URL evidence.
     """
@@ -91,7 +102,11 @@ class TrustScore:
         category_scores: Mapping of category names to percentage scores (0-100).
         total_signals_found: Count of positive trust signals present.
         total_opportunities: Count of recommended trust signals missing.
+        total_deficits: Count of technical or compliance trust deficits detected.
         total_anti_patterns: Count of deceptive or dark patterns detected.
+        deficit_penalty: Total penalty points deducted for trust deficits.
+        anti_pattern_penalty: Total penalty points deducted for dark patterns.
+        not_applicable_rules: Rule IDs excluded from denominator for current scan mode.
         grade: Letter grade representation ('A+', 'A', 'B', 'C', 'D', 'F').
         covenant_status: Summary verification of 100% white-hat status.
         archetype: Business model archetype applied for scoring weights.
@@ -101,7 +116,11 @@ class TrustScore:
     category_scores: Dict[str, float] = field(default_factory=dict)
     total_signals_found: int = 0
     total_opportunities: int = 0
+    total_deficits: int = 0
     total_anti_patterns: int = 0
+    deficit_penalty: float = 0.0
+    anti_pattern_penalty: float = 0.0
+    not_applicable_rules: List[str] = field(default_factory=list)
     grade: str = "F"
     covenant_status: str = "Compliant"
     archetype: str = "general"
@@ -135,6 +154,40 @@ class TrustScore:
 
 
 @dataclass
+class AuditDiff:
+    """Represents score and finding deltas against a previous baseline report.
+
+    Attributes:
+        baseline_score: Composite score recorded in the baseline report.
+        current_score: Composite score from the current audit.
+        score_delta: Difference (current_score - baseline_score).
+        category_deltas: Per-category percentage deltas.
+        new_anti_patterns: Rule IDs of newly introduced dark patterns.
+        resolved_anti_patterns: Rule IDs of dark patterns removed since baseline.
+        new_deficits: Rule IDs of newly introduced trust deficits.
+        resolved_deficits: Rule IDs of deficits fixed since baseline.
+        gained_signals: Positive rule IDs newly verified since baseline.
+        lost_signals: Positive rule IDs that regressed since baseline.
+    """
+
+    baseline_score: float
+    current_score: float
+    score_delta: float
+    category_deltas: Dict[str, float] = field(default_factory=dict)
+    new_anti_patterns: List[str] = field(default_factory=list)
+    resolved_anti_patterns: List[str] = field(default_factory=list)
+    new_deficits: List[str] = field(default_factory=list)
+    resolved_deficits: List[str] = field(default_factory=list)
+    gained_signals: List[str] = field(default_factory=list)
+    lost_signals: List[str] = field(default_factory=list)
+
+    @property
+    def is_regression(self) -> bool:
+        """Returns True if the score dropped or new dark patterns were added."""
+        return self.score_delta < 0.0 or len(self.new_anti_patterns) > 0
+
+
+@dataclass
 class TrustReportData:
     """Container holding full audit metadata, scoring, and collection of findings.
 
@@ -145,7 +198,8 @@ class TrustReportData:
         score: Computed TrustScore object.
         findings: Ordered list of TrustFinding objects.
         archetype: Business archetype used during analysis.
-        metadata: Optional dictionary with extra diagnostic details (TLS, latency, etc.).
+        metadata: Optional dictionary with extra diagnostic details (TLS, DNS, crawl).
+        diff: Optional AuditDiff when compared against a baseline JSON report.
     """
 
     target_name: str
@@ -155,3 +209,4 @@ class TrustReportData:
     findings: List[TrustFinding] = field(default_factory=list)
     archetype: str = "general"
     metadata: Dict[str, Any] = field(default_factory=dict)
+    diff: Optional[AuditDiff] = None

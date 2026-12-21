@@ -1,13 +1,15 @@
-"""CLI wrapper script for the Trust Signal & Credibility Auditor Skill.
+"""CLI wrapper script for the Trust Signal & Credibility Auditor Skill (v3.0).
 
-This script can be executed directly from Windows PowerShell to audit local
-codebases or live URLs for white-hat trust signals and deceptive anti-patterns.
-Supports automated remediation, multi-format exports (Markdown, JSON, HTML, SARIF, SVG badge),
-industry archetypes, and CI/CD threshold quality gates.
-All code strictly adheres to PEP 8.
+This script can be executed directly from Windows PowerShell or bash to audit
+local codebases or live URLs for white-hat trust signals, DNS/TLS integrity,
+multi-page route health, and deceptive anti-patterns. Supports automated
+remediation (--fix / --dry-run), baseline regression tracking (--baseline),
+multi-format exports (Markdown, JSON, HTML, SARIF, SVG badge), 9 industry
+archetypes, and CI/CD threshold quality gates. All code strictly adheres to PEP 8.
 """
 
 import argparse
+import json
 import os
 from pathlib import Path
 import sys
@@ -20,9 +22,10 @@ if str(SKILL_DIR) not in sys.path:
 
 try:
     from trust_engine.code_scanner import CodebaseScanner
-    from trust_engine.models import FindingType
+    from trust_engine.models import FindingType, TrustArchetype
     from trust_engine.remediator import TrustRemediator
     from trust_engine.report_generator import TrustReportGenerator
+    from trust_engine.scoring import compare_with_baseline
     from trust_engine.url_scanner import UrlScanner
 except ImportError as err:
     print(f"Error: Unable to import trust_engine. Verify Python path. Details: {err}")
@@ -35,6 +38,7 @@ def parse_arguments() -> argparse.Namespace:
     Returns:
         Parsed arguments namespace.
     """
+    archetype_choices = [arch.value for arch in TrustArchetype]
     parser = argparse.ArgumentParser(
         description="Audit websites and codebases for white-hat trust signals and dark patterns."
     )
@@ -43,7 +47,7 @@ def parse_arguments() -> argparse.Namespace:
         "--path",
         type=str,
         default=None,
-        help="Path to the local codebase directory to audit (defaults to current directory if --url is omitted).",
+        help="Path to the local codebase directory to audit (defaults to CWD if --url is omitted).",
     )
     group.add_argument(
         "--url",
@@ -57,8 +61,24 @@ def parse_arguments() -> argparse.Namespace:
         "-a",
         type=str,
         default="general",
-        choices=["general", "saas", "ecommerce", "agency", "content", "opensource"],
+        choices=archetype_choices,
         help="Tailor credibility weights to a specific business archetype (default: general).",
+    )
+    parser.add_argument(
+        "--crawl",
+        action="store_true",
+        help="Live URL mode: Crawl discovered trust pages (about, contact, pricing, privacy, terms).",
+    )
+    parser.add_argument(
+        "--max-pages",
+        type=int,
+        default=8,
+        help="Maximum total pages to inspect when --crawl is enabled (default: 8).",
+    )
+    parser.add_argument(
+        "--no-dns",
+        action="store_true",
+        help="Live URL mode: Skip DNS-over-HTTPS (SPF/DMARC/CAA) and RDAP lookups.",
     )
     parser.add_argument(
         "--output",
@@ -71,13 +91,13 @@ def parse_arguments() -> argparse.Namespace:
         "--json",
         type=str,
         default=None,
-        help="Optional path to export raw audit results as JSON.",
+        help="Optional path to export raw audit results as JSON (also usable as --baseline).",
     )
     parser.add_argument(
         "--html",
         type=str,
         default=None,
-        help="Optional path to export an interactive standalone HTML dashboard.",
+        help="Optional path to export an interactive XSS-safe standalone HTML dashboard.",
     )
     parser.add_argument(
         "--sarif",
@@ -92,20 +112,36 @@ def parse_arguments() -> argparse.Namespace:
         help="Optional path to export a shields.io-compatible SVG trust badge.",
     )
     parser.add_argument(
+        "--baseline",
+        type=str,
+        default=None,
+        help="Optional path to a previous JSON report to compute trust score & finding regressions.",
+    )
+    parser.add_argument(
         "--fix",
         action="store_true",
-        help="Automatically generate missing baseline trust files (security.txt, llms.txt, headers) in local codebase.",
+        help="Automatically generate missing baseline trust files (security.txt, llms.txt, headers).",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview --fix remediation actions without writing any files to disk.",
     )
     parser.add_argument(
         "--fail-under",
         type=float,
         default=None,
-        help="CI/CD gate: Exit with status code 1 if total composite trust score is below this threshold.",
+        help="CI/CD gate: Exit with status code 1 if total composite trust score is below threshold.",
     )
     parser.add_argument(
         "--no-dark-patterns",
         action="store_true",
         help="CI/CD gate: Exit with status code 1 if any deceptive dark patterns are detected.",
+    )
+    parser.add_argument(
+        "--fail-on-regression",
+        action="store_true",
+        help="CI/CD gate: Exit with status code 1 if score drops or new dark patterns appear vs --baseline.",
     )
     parser.add_argument(
         "--workers",
@@ -123,8 +159,15 @@ def main() -> None:
     args = parse_arguments()
 
     if args.url:
-        print(f"[*] Initiating live URL trust scan on: {args.url} (Archetype: {args.archetype.upper()})")
-        scanner = UrlScanner(args.url, archetype=args.archetype)
+        mode_desc = f"crawl={args.crawl}, dns={not args.no_dns}"
+        print(f"[*] Initiating live URL trust scan on: {args.url} (Archetype: {args.archetype.upper()}, {mode_desc})")
+        scanner = UrlScanner(
+            args.url,
+            archetype=args.archetype,
+            crawl=args.crawl,
+            max_pages=args.max_pages,
+            check_dns=not args.no_dns,
+        )
         report = scanner.scan()
     else:
         target_path = Path(args.path or os.getcwd()).resolve()
@@ -135,6 +178,18 @@ def main() -> None:
         scanner = CodebaseScanner(str(target_path), archetype=args.archetype, max_workers=args.workers)
         report = scanner.scan()
 
+    # Optional baseline regression comparison
+    if args.baseline:
+        baseline_path = Path(args.baseline).resolve()
+        if not baseline_path.exists():
+            print(f"[!] Warning: Baseline file not found: {baseline_path}")
+        else:
+            try:
+                baseline_payload = json.loads(baseline_path.read_text(encoding="utf-8"))
+                report.diff = compare_with_baseline(report, baseline_payload)
+            except (OSError, json.JSONDecodeError) as err:
+                print(f"[!] Warning: Unable to parse baseline JSON: {err}")
+
     # 1. Render styled summary report to terminal
     TrustReportGenerator.render_terminal(report)
 
@@ -144,9 +199,10 @@ def main() -> None:
             print("[!] Warning: --fix cannot be applied to remote live URLs. Use --path on local source.")
         else:
             remediator = TrustRemediator(str(target_path))
-            actions = remediator.auto_remediate(report)
+            actions = remediator.auto_remediate(report, dry_run=args.dry_run)
             if actions:
-                print("\n[*] Automated Remediation Actions:")
+                header = "[*] Remediation Dry-Run Preview:" if args.dry_run else "[*] Automated Remediation Actions:"
+                print(f"\n{header}")
                 for action in actions:
                     print(f"  [+] {action}")
             else:
@@ -189,6 +245,13 @@ def main() -> None:
         if anti_count > 0:
             print(f"\n[CI/CD FAIL] Deceptive dark patterns detected ({anti_count} found).")
             exit_code = 1
+
+    if args.fail_on_regression and report.diff and report.diff.is_regression:
+        print(
+            f"\n[CI/CD FAIL] Trust regression detected vs baseline "
+            f"(score delta: {report.diff.score_delta:+.1f}, new dark patterns: {len(report.diff.new_anti_patterns)})."
+        )
+        exit_code = 1
 
     if exit_code != 0:
         sys.exit(exit_code)

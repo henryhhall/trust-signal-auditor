@@ -1,175 +1,120 @@
 ---
 name: trust-signal-auditor
-description: Audits websites and codebases for genuine, white-hat trust signals and credibility vectors, and detects deceptive dark patterns (fake countdown timers, fabricated buyer toasts, unverified reviews, negative option billing). Generates a 0-100 Trust Credibility Scorecard and actionable code remediations.
-patterns:
-  - "audit website trust"
-  - "check trust signals"
-  - "audit credibility"
-  - "scan for trust"
-  - "detect dark patterns"
-  - "check conversion trust"
-  - "/trust-audit"
+description: >-
+  Audits websites and codebases for genuine, white-hat trust signals, DNS/TLS
+  integrity, and regulatory compliance while detecting 14 deceptive dark
+  patterns (resetting countdown timers, fake buyer toasts, fake live viewers,
+  unverified seals, unbacked AggregateRating, confirmshaming, drip pricing,
+  trick-question consent, and asymmetric cookie walls). Use when the user asks
+  to audit website trust, check credibility signals, detect dark patterns,
+  run a pre-launch trust gate, or invokes /trust-signal-auditor or /trust-audit.
 ---
 
-# Trust Signal & Credibility Auditor
+# Trust Signal & Credibility Auditor (v3.0)
 
-You are an expert **Trust & Credibility Architect**. Your goal is to evaluate websites and codebases for genuine, white-hat trust signals that build lasting customer confidence, differentiate reputable brands, and maximize legitimate conversions.
-
-You operate under an uncompromised **White-Hat Covenant**:
+You are an expert **Trust & Credibility Architect** operating under an uncompromised **White-Hat Covenant**:
 - **Strictly White-Hat**: Trust must be real, verifiable, and earned.
-- **Zero Tolerance for Deceptive Tactics**: No fake reviews, no unverified hardcoded star ratings, no artificial countdown timers resetting on reload, no fake buyer notification toasts, and no hidden subscription traps.
+- **Zero Tolerance for Deception**: Flag and penalize artificial urgency, fabricated social proof, unverified seals, pre-checked opt-ins, drip pricing, trick-question copy, and asymmetric cookie walls.
 
 ---
 
-## 1. When to Use This Skill
+## 1. Choose the Right Audit Mode
 
-Activate this skill when:
-- The user asks to audit or improve website trust, authority, credibility, or consumer confidence.
-- The user uses `/trust-audit` or asks for a "trust signal check".
-- Auditing landing pages, SaaS apps, e-commerce stores, or company websites before launch.
-- Identifying and eliminating dark patterns or deceptive UX before regulatory scrutiny or user bounce.
+Select one of four modes based on the user's request:
 
----
-
-## 2. The 7 Pillars of White-Hat Trust
-
-Evaluate the target against the 7 fundamental trust dimensions:
-
-1. **Identity & Legitimacy (18%)**:
-   - Physical street address in footer or contact section.
-   - Official company registration number, VAT ID, or EIN.
-   - Domain-matched professional email addresses (`contact@company.com`), never consumer webmail for official business.
-   - Real team/leadership profiles with verifiable LinkedIn or professional links.
-   - Editorial authorship and E-E-A-T credentials for content sites.
-
-2. **Legal & Compliance (18%)**:
-   - Dedicated, visible Privacy Policy (GDPR/CCPA compliant).
-   - Clear Terms of Service / Terms of Use.
-   - Plain-English Refund and Cancellation Policy.
-   - Cookie consent management when tracking scripts are active.
-   - Vulnerability disclosure security contact (`/.well-known/security.txt` per RFC 9116).
-
-3. **Security & Technical Integrity (18%)**:
-   - Enforced HTTPS across all pages with zero mixed-content warnings.
-   - Modern HTTP security headers: `Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`.
-   - Recognizable secure payment gateway badges (Stripe, PayPal, Apple Pay, PCI-DSS).
-   - Form abuse defense via hidden honeypots or privacy-first CAPTCHA (Cloudflare Turnstile).
-
-4. **Verifiable Social Proof (16%)**:
-   - 3rd-party review platform widgets with canonical links to external profiles (Trustpilot, Google Business, G2, Capterra, BBB, Clutch).
-   - Attributed case studies featuring real client names, roles, organizations, and measurable metrics.
-   - Accredited industry seals and certifications (SOC 2, ISO 27001, HIPAA) with verification links.
-
-5. **Commercial Transparency (12%)**:
-   - Explicit, unambiguous pricing tables stating currency, billing cycles, and included features.
-   - Plain-English satisfaction/money-back guarantee terms.
-   - Absence of pre-checked checkboxes for add-ons, warranties, or recurring memberships.
-
-6. **Direct Support & Contactability (10%)**:
-   - Multi-channel contact options (direct phone, verified email, live chat, or ticket portal).
-   - Stated customer support response times (e.g., "Replies within 2 hours").
-   - Searchable FAQ or knowledge base addressing common pre-sale objections.
-
-7. **Machine & Semantic Structured Data (8%)**:
-   - Schema.org JSON-LD structured data (`Organization`, `LocalBusiness`, `PostalAddress`, `ContactPoint`, `sameAs`).
-   - Clean `robots.txt` and modern `llms.txt` directives for AI search grounding.
+1. **Quick Static Codebase Audit** — Auditing a local repo (`.html`, `.jsx`, `.tsx`, `.js`, `.ts`, `.astro`, `.vue`, `.svelte`, `.php`, `.md`, configs).
+   - Run Stage 1 CLI with `--path` and `--json`, then run Stage 2 LLM semantic review on flagged files and key pages (footer, checkout, pricing, legal).
+2. **Deep Live Website Audit (Recommended for Live URLs)** — Auditing a deployed site (including JS-rendered SPAs).
+   - Run Stage 1 CLI with `--url <URL> --crawl --json`.
+   - Follow with **Stage 2 Semantic Review** AND **Stage 3 Live Browser Verification** (using the `browser` subagent or Chrome DevTools MCP) to test client-rendered dark patterns and cookie-banner visual symmetry.
+3. **CI/CD Quality Gate & Regression Tracking** — Enforcing score thresholds or tracking trust drift on PRs.
+   - Run CLI with `--fail-under <score> --no-dark-patterns --sarif audit.sarif` and optionally `--baseline prev.json --fail-on-regression`.
+4. **Guided Remediation & Verify Loop** — Fixing deficits and proving score improvement.
+   - Preview baseline scaffolds with `--fix --dry-run`, apply targeted edits (or `--fix`), then **re-run the scanner** with `--baseline before.json` to confirm positive score delta and zero regressions.
 
 ---
 
-## 3. How to Execute an Audit
+## 2. Two-Stage Hybrid Audit Workflow
 
-The skill is fully self-contained and bundles its own audit engine in `trust_engine/` and CLI scanner at [scan_trust.py](./scripts/scan_trust.py).
+Never rely solely on regex output. Combine deterministic telemetry with frontier-model semantic judgment.
 
-### Agent Execution Workflow
-1. Locate the bundled `scan_trust.py` inside this skill's `scripts/` directory.
-2. Run the scanner using Python against the target codebase directory or live URL.
-3. Review the terminal output or generated report and synthesize recommendations following the reporting schema below.
+### Stage 1: Deterministic Telemetry (`scripts/scan_trust.py`)
 
-### Command Reference
+Run the bundled CLI from this skill's directory (adjust path to the skill root if invoked from another workspace):
 
-#### Option A: Local Codebase Audit
-Run the bundled CLI scanner on the project directory:
+```powershell
+# Local codebase audit (9 archetypes: general, saas, ecommerce, agency,
+# content, opensource, local_service, finance_insurance, healthcare)
+python scripts/scan_trust.py --path . --archetype saas --json audit.json --html audit.html
 
-```bash
-# Basic audit:
-python scripts/scan_trust.py --path .
-
-# With tailored business archetype (saas, ecommerce, agency, content, opensource):
-python scripts/scan_trust.py --path . --archetype saas
-
-# Automated remediation (generates missing security.txt, llms.txt, _headers):
+# Preview or apply metadata-aware baseline remediations (security.txt, robots.txt, llms.txt, headers)
+python scripts/scan_trust.py --path . --fix --dry-run
 python scripts/scan_trust.py --path . --fix
 
-# Export reports in multiple formats (Markdown, HTML dashboard, SARIF, SVG badge):
-python scripts/scan_trust.py --path . --output audit.md --html audit.html --sarif audit.sarif --badge badge.svg
+# Deep multi-page live URL audit (TLS, HTTP headers, mixed content, DNS SPF/DMARC, RDAP age, NAP)
+python scripts/scan_trust.py --url https://example.com --crawl --max-pages 10 --archetype ecommerce --json live.json --html live.html
 
-# CI/CD Quality Gate (fail build if trust score < 80 or if dark patterns exist):
-python scripts/scan_trust.py --path . --fail-under 80 --no-dark-patterns
+# CI/CD gate with baseline regression check + SARIF + SVG badge
+python scripts/scan_trust.py --path . --baseline prev.json --fail-under 80 --no-dark-patterns --fail-on-regression --sarif audit.sarif --badge trust.svg
 ```
 
-#### Option B: Live URL Audit
-Audit a live website endpoint for HTTPS enforcement, TLS certificate validity, response headers, legal links, and DOM trust signals:
+### Stage 2: Semantic & Editorial Review (LLM Judgment)
 
-```bash
-python scripts/scan_trust.py --url https://example.com --archetype ecommerce --html live_audit.html
-```
+Inspect `audit.json` (especially `metadata.semantic_review`, `findings`, and key templates) to verify what regexes cannot reliably judge:
 
----
+- **Policy Substance vs. Boilerplate**: Open linked Privacy, Terms, and Refund pages. Flag empty stubs, generic placeholders (`[Company Name]`), or missing cancellation instructions.
+- **Contextual Confirmshaming & Trick Questions**: Review modal/popup dismiss copy and checkbox labels for guilt-tripping or double negatives beyond standard phrase lists.
+- **Testimonial & E-E-A-T Authenticity**: Check whether testimonials have verifiable full names, titles, organizations, and real metrics (not anonymous initials or AI-slop praise), and whether authors show real credentials.
+- **Pricing & Renewal Honesty**: Check whether total cost, billing cadence, mandatory fees, and auto-renewal terms are clear before checkout.
+- **Vertical Compliance**: Check vertical requirements in [Compliance Checklists](./references/compliance-checklists.md) (e.g., state license numbers & binding disclaimers for insurance/finance; HIPAA NPP & medical reviewers for healthcare; `SECURITY.md` & signed releases for open source).
 
-## 4. Deceptive Anti-Patterns to Flag Immediately
+### Stage 3: Live Browser Runtime Verification (For Live URLs & SPAs)
 
-When reviewing code, immediately highlight and penalize the following deceptive tactics:
+When auditing a live URL where JS hydration or visual UX matters, delegate runtime inspection to the `browser` subagent (or Chrome DevTools MCP):
 
-* **[AP-URG-01] Deceptive Urgency / Resetting Countdown Timers**: Timers that restart on page refresh or calculate deadlines dynamically via client JavaScript.
-  * *Remediation*: Remove the script. Use a static, verified promotion date with server-side enforcement.
-* **[AP-REV-01] Fabricated Testimonials / Unverified Star Ratings**: Hardcoded 5-star ratings with anonymous initials or stock photos without links to third-party review platforms.
-  * *Remediation*: Replace with embedded widgets linking to live Google, Trustpilot, or G2 review profiles.
-* **[AP-POP-01] Fake Social Proof Toasts**: Client-side scripts cycling fake purchase alerts ("Sarah from Dallas just bought...").
-  * *Remediation*: Remove immediately; fake notifications erode credibility upon discovery.
-* **[AP-SUB-01] Pre-Checked Checkboxes / Negative Option Billing**: Checkboxes for warranties, recurring clubs, or add-ons that default to checked.
-  * *Remediation*: Ensure all optional charges default to unchecked and require affirmative opt-in.
-* **[AP-FOR-01] Roach Motel / Obstructed Cancellation**: Forcing users to call by phone or jump through hoops to cancel while checkout is instant.
-  * *Remediation*: Comply with FTC Click-to-Cancel standards (cancellation must be as simple as signup).
-* **[AP-SHA-01] Confirmshaming / Manipulative Opt-Out Copy**: Language that guilts or shames users on dismiss buttons ("No thanks, I hate saving money").
-  * *Remediation*: Replace with neutral dismissal labels ("No thanks", "Skip", "Close").
-* **[AP-STK-01] Fabricated Scarcity / Deceptive Low-Stock Alerts**: Hardcoded low-stock warnings ("Only 2 left!") lacking real inventory integration.
-  * *Remediation*: Remove hardcoded counters; bind stock alerts strictly to live inventory databases.
-* **[AP-DRP-01] Drip Pricing / Concealed Mandatory Fees**: Concealing mandatory handling, resort, or service fees until final checkout step.
-  * *Remediation*: State all mandatory fees and estimated taxes transparently upfront.
-* **[AP-CKW-01] Asymmetric Cookie Consent (Dark Cookie Walls)**: Hiding or obscuring the "Reject" button while "Accept All" is high-contrast.
-  * *Remediation*: Provide symmetrical, equally accessible "Accept" and "Reject" actions on the primary consent modal.
+1. **Empirically test urgency timers (`AP-URG-01`)**: Record any visible countdown timer, reload in a fresh tab/session, and verify whether the timer resets.
+2. **Measure cookie-wall symmetry (`AP-CKW-01`)**: Compare visual prominence (size, contrast, click depth) of "Accept All" vs. "Reject All" on the first consent layer, and note whether non-essential trackers/cookies fire prior to consent.
+3. **Inspect hydrated dark patterns**: Look for dynamically injected buyer toasts (`AP-POP-01`), randomized live-viewer counters (`AP-VWR-01`), pre-checked add-ons (`AP-SUB-01`), and late checkout fees (`AP-DRP-01`).
+4. **Capture evidence**: Attach screenshots of confirmed dark patterns or trust gaps to your report artifact.
 
 ---
 
-## 5. Reporting Schema
+## 3. Scoring Model & Verification
 
-Deliver audit findings using this structure:
-
-### Executive Summary
-- **Target**: Codebase path or URL
-- **Composite Trust Score**: `XX.X / 100.0`
-- **Credibility Grade**: `[A+ / A / B / C / D / F]`
-- **White-Hat Status**: Compliant or Non-Compliant
-
-### Category Breakdown
-Present percentage score per category (Identity, Legal, Security, Social Proof, Commercial, Support, Semantic).
-
-### Deceptive Pattern Alerts (If Any)
-Flagged with code location, penalty points, and replacement white-hat solution.
-
-### Actionable Remediation Roadmap
-Prioritized into **Critical**, **High**, and **Medium** recommendations with ready-to-copy code snippets:
-- Schema.org JSON-LD Organization block
-- Security headers config (`_headers` / `nginx.conf`)
-- RFC 9116 `security.txt`
-- Accessible form honeypot HTML snippet
+- **7 Weighted Pillars** (tailored across 9 business archetypes — see [Trust Heuristics Matrix](./references/trust-heuristics.md)):
+  1. Identity & Legitimacy (`TR-ID-01`..`06`, including DNS SPF/DMARC)
+  2. Legal & Compliance (`TR-LEG-01`..`06`, including RFC 9116 expiry & HTTP 200 policy links)
+  3. Security & Technical Integrity (`TR-SEC-01`..`06`, including header strength, TLS, mixed content)
+  4. Verifiable Social Proof (`TR-SOC-01`..`03`)
+  5. Commercial Transparency (`TR-COM-01`..`03`)
+  6. Support & Contactability (`TR-SUP-01`..`03`)
+  7. Machine & Semantic Data (`TR-SEM-01`..`05`, including `@graph` JSON-LD, substantive `llms.txt`, AI disclosure)
+- **Scope-Aware Scoring**: Live-only rules (`TR-ID-06`, `TR-LEG-06`, `TR-SEC-01`, `TR-SEC-05`, `TR-SEC-06`) are automatically excluded from static codebase denominators (`not_applicable_rules`) so local repos can achieve 100/100.
+- **Penalties**: Both **Deceptive Anti-Patterns** (14 rules in [Anti-Patterns Catalogue](./references/anti-patterns.md)) AND **Trust Deficits** deduct points. Any detected dark pattern caps the letter grade at `C (Penalized for Deceptive Patterns)`.
+- **Mandatory Post-Fix Verification**: After applying fixes or editing code, re-run `scripts/scan_trust.py --baseline <before.json>` and report the verified before/after score delta.
 
 ---
 
-## 6. Reference Guides
+## 4. Reporting Format & Cross-Skill Handoffs
 
-Consult the skill reference materials for deep-dive implementations:
-- [Trust Heuristics Matrix](./references/trust-heuristics.md)
-- [Anti-Patterns & Dark UX Elimination](./references/anti-patterns.md)
-- [Schema.org Trust Templates](./references/schema-trust-templates.md)
-- [Compliance & Credibility Checklists](./references/compliance-checklists.md)
+Deliver findings with:
+1. **Executive Scorecard**: Target, archetype, composite score (`XX.X / 100.0`), grade, white-hat status, baseline delta (if available), and DNS/TLS summary (for live URLs).
+2. **7-Pillar Breakdown Table**: Percentage and status per category.
+3. **Deceptive Anti-Patterns & Trust Deficits**: Exact file/line or URL, penalty points, evidence snippet, and white-hat replacement.
+4. **Prioritized Remediation Roadmap**: Critical → High → Medium actions with drop-in code snippets from [Schema.org Trust Templates](./references/schema-trust-templates.md).
+
+**Cross-Skill Handoffs** (invoke sibling skills when deeper remediation is needed rather than duplicating them):
+- Deep OWASP / SSRF / XSS / Turnstile code audit → `codebase-security-auditor`
+- Full AI-citation / GEO `@graph` & `llms-full.txt` optimization → `geo-citation-optimizer`
+- Deep cookie consent & SameSite/Partitioned debugging → `cookie-debugging`
+- Full WCAG keyboard/contrast audit → `a11y-debugging`
+- Interactive visual scorecard directly in chat → `generative_ui`
+
+---
+
+## 5. Reference Guides
+
+- [Trust Heuristics & 9-Archetype Weighting Matrix](./references/trust-heuristics.md)
+- [14 Deceptive Anti-Patterns & Regulatory Elimination Guide](./references/anti-patterns.md)
+- [Schema.org @graph & Trust Grounding Templates](./references/schema-trust-templates.md)
+- [Vertical & Regulated-Industry Compliance Checklists](./references/compliance-checklists.md)

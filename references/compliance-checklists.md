@@ -1,41 +1,56 @@
-# Industry-Specific Trust & Credibility Checklists
+# Industry & Vertical Compliance Checklists (v3.0)
 
-Use these checklists to verify sector-specific trust requirements during an audit.
-
----
-
-## 1. SaaS & Cloud Software
-- [ ] **Data Security**: Explicit declaration of encryption at rest (AES-256) and in transit (TLS 1.3).
-- [ ] **Compliance Seals**: SOC 2 Type II, ISO 27001, or GDPR compliance badge with verification links.
-- [ ] **Uptime & Status Transparency**: Public link to live system status page (e.g., `status.yourdomain.com`).
-- [ ] **Cancellation Simplicity**: In-app self-serve cancellation without mandatory phone calls.
-- [ ] **Vulnerability Policy**: `/.well-known/security.txt` disclosing responsible disclosure terms.
-- [ ] **Clear Pricing Matrix**: Tier comparison table stating exact limits (users, storage, API calls).
+Use these checklists during **Stage 2 Semantic Review** alongside the deterministic scanner to verify sector-specific trust expectations.
 
 ---
 
-## 2. E-Commerce & Retail Stores
-- [ ] **Shipping & Delivery Transparency**: Stated shipping times, costs, and international customs policies before checkout.
-- [ ] **Return & Exchange Policy**: Unambiguous return window (e.g., 30 days) and prepaid return label availability.
-- [ ] **Payment Trust Seals**: PCI-DSS certified gateway badges (Stripe, PayPal, Apple Pay, Klarna).
-- [ ] **Physical Legitimacy**: Warehouse or office street address and phone customer service.
-- [ ] **Authentic Product Reviews**: Integrated review platforms (Yotpo, Trustpilot, stamped.io) with verified buyer tags.
-- [ ] **Zero Hidden Checkout Fees**: No unexpected handling or surprise packaging fees added on the final payment step.
+## 1. SaaS & Cloud Software (`--archetype saas`)
+- [ ] **Security Posture**: Public security/trust center documenting encryption at rest (AES-256) and in transit (TLS 1.3).
+- [ ] **Compliance Seals**: SOC 2 Type II, ISO 27001, or GDPR attestations linked to live verifiers (Drata/Vanta/AICPA).
+- [ ] **Uptime & Status**: Public status page (`status.yourdomain.com`) with incident history.
+- [ ] **Click-to-Cancel**: Self-serve cancellation inside billing settings without phone calls.
+- [ ] **Email Authenticity**: SPF + DMARC (`p=quarantine` or `p=reject`) protecting transactional emails.
+- [ ] **RFC 9116 `security.txt`**: Unexpired `/.well-known/security.txt` with real security contact.
 
----
+## 2. E-Commerce & Retail (`--archetype ecommerce`)
+- [ ] **Upfront Total Pricing**: Shipping rates, taxes, and handling costs disclosed before final payment (zero drip pricing).
+- [ ] **Plain-English Returns**: Clear return window, condition rules, and refund turnaround time.
+- [ ] **Authentic Product Reviews**: Verified-buyer reviews via recognized platforms (Trustpilot, Yotpo, Judge.me, Stamped.io).
+- [ ] **Physical Accountability**: Return/warehouse or headquarters street address and direct customer support.
+- [ ] **Zero Synthetic Scarcity**: No hardcoded low-stock alerts, resetting timers, or fake buyer/viewer toasts.
 
-## 3. Professional Services & Agencies
-- [ ] **Named Leadership**: Executive profiles with real headshots and verified LinkedIn URLs.
-- [ ] **Attributed Case Studies**: Real client names, measurable ROI metrics, and project outcomes.
-- [ ] **Physical Office Location**: Street address and office photography.
-- [ ] **Official Company Registration**: State incorporation or corporate registration number visible in footer.
-- [ ] **Accreditations**: Official partnerships (e.g. Google Partner, AWS Certified, HubSpot Diamond).
+## 3. Agencies & Professional Services (`--archetype agency`)
+- [ ] **Named Leadership**: Real executive bios, headshots, and verified LinkedIn profiles.
+- [ ] **Attributed Case Studies**: Real client names, roles, and verifiable outcomes/metrics.
+- [ ] **Entity Registration**: Corporate registration / LLC / state incorporation visible in footer.
+- [ ] **Partner Verifications**: Clickable partner badges (Google Partner, AWS, Shopify, HubSpot).
 
----
+## 4. Content & Publishers (`--archetype content`)
+- [ ] **E-E-A-T Authorship**: Named authors with credentials, bio pages, and `Person`/`Article` JSON-LD.
+- [ ] **Editorial & AI Policy**: Disclosed fact-checking process, corrections policy, and transparent AI assistance disclosure.
+- [ ] **Freshness Timestamps**: Visible published and last-updated dates (`dateModified`).
+- [ ] **FTC Affiliate Disclosures**: Clear disclosure above the fold on pages containing affiliate links.
+- [ ] **Machine Grounding**: Clean `robots.txt` and substantive `llms.txt`.
 
-## 4. Content & Informational Publishers
-- [ ] **Author Bylines**: Real authors with expert credentials and biography links.
-- [ ] **Editorial Policy**: Disclosed fact-checking process, corrections policy, and conflict of interest standards.
-- [ ] **Freshness Markers**: Prominently displayed "Published on" and "Last updated on" timestamps.
-- [ ] **Affiliate Disclosures**: FTC-compliant notice near the top of any page featuring affiliate links.
-- [ ] **Machine Discovery**: `llms.txt` and `robots.txt` guiding responsible AI crawling.
+## 5. Open Source Projects (`--archetype opensource`)
+- [ ] **Security Policy**: Root `SECURITY.md` or `/.well-known/security.txt` with private vulnerability reporting instructions.
+- [ ] **Clear Licensing**: OSI-approved `LICENSE` file in repo root.
+- [ ] **Governance & Maintainers**: Named maintainers, `CODE_OF_CONDUCT.md`, and transparent release changelog.
+- [ ] **Supply Chain Trust**: Signed releases/tags or provenance attestations where applicable.
+
+## 6. Local Services (`--archetype local_service`)
+- [ ] **NAP Consistency**: Exact Name, Street Address, and Local Phone (`tel:`) matching across Header, Footer, Contact page, Google Business Profile, and `LocalBusiness` JSON-LD.
+- [ ] **Visible Office Hours & Service Area**: Clear operating hours and real local imagery.
+- [ ] **Verified Local Reviews**: Direct link to Google Business Profile / BBB / Yelp reviews.
+
+## 7. Finance & Insurance (`--archetype finance_insurance`)
+- [ ] **Regulatory & License Disclosures**: State insurance producer license numbers, NMLS ID, SEC/FINRA/FDIC disclosures clearly displayed in footer.
+- [ ] **Coverage / Advice Disclaimers**: Explicit disclaimer on quote/contact forms (e.g., insurance coverage cannot be bound, amended, or cancelled via web form submission).
+- [ ] **Privacy & PII Safeguards**: Live Privacy Policy (CCPA/GLBA/state privacy act) linked directly adjacent to all lead/quote forms.
+- [ ] **Strict Transport & DNS Auth**: HSTS, modern CSP, valid TLS, and enforced DMARC (`p=reject`).
+
+## 8. Healthcare & Medical (`--archetype healthcare`)
+- [ ] **HIPAA Notice of Privacy Practices (NPP)**: Dedicated, accessible patient privacy notice linked in footer and intake forms.
+- [ ] **Clinical E-E-A-T**: Named licensed clinicians (MD, DO, RN, DDS, PharmD) reviewing medical content with license/credential disclosures.
+- [ ] **Emergency & Medical Disclaimer**: Clear statement that web forms/content do not replace emergency medical care (911).
+- [ ] **Tracker Hygiene**: Zero third-party ad/retargeting pixels firing on patient intake or condition-specific forms.
